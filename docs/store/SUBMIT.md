@@ -7,10 +7,12 @@
 스토어가 1.0.0에 '원격 호스팅 코드 포함' 경고를 보냈습니다. 30일 안에 새 판이 **승인**되어야 등록정보가 남습니다. 심사 기간이 있으니 빨리 냅니다. 이미 있는 항목을 고치는 것이라 아래 2절(새 항목 만들기)은 건너뜁니다.
 
 1. 올릴 파일: `D:\side_project\web_visualizer\dist\web-visualizer-store-1.0.1.zip`
+   - 이 브랜치가 main에 병합되기 전에는 GitHub `releases/latest`의 zip을 올리지 않습니다. 그 zip은 main에 push할 때만 바뀌므로 고치기 전 판일 수 있습니다.
 2. https://chrome.google.com/webstore/devconsole → **Web Visualizer** 항목 → **패키지(Package)** 탭 → **새 패키지 업로드(Upload New Package)** → 위 zip. 버전이 1.0.1로 보이는지 확인합니다.
 3. **개인정보 보호(Privacy practices)** 탭 → 원격 코드: **"아니요, 원격 코드를 사용하지 않습니다"**가 골라져 있는지 확인합니다. 다른 칸은 바뀐 것이 없습니다(권한·데이터 그대로).
-4. **테스트 안내(Test instructions)** 탭 → listing.md 8절 문구 아래에 [reviewer-note-1.0.1.txt](reviewer-note-1.0.1.txt)의 영어 문단을 붙여 넣습니다(선택).
-   - 공식 문서에는 '무엇을 고쳤는지' 적는 전용 칸이 나오지 않습니다. 테스트 안내 탭은 심사자가 읽는 칸이지만, 문서는 로그인 정보나 유료 계정이 필요한 항목에 쓸모가 있다고 설명합니다. 심사자가 이 설명을 꼭 읽는다는 근거는 없습니다. 칸의 글자 수 제한도 문서에 없습니다. (https://developer.chrome.com/docs/webstore/cws-dashboard-test-instructions)
+4. **테스트 안내(Test instructions)** 탭 → **Additional instructions** 칸의 글을 [reviewer-note-1.0.1.txt](reviewer-note-1.0.1.txt)의 영어 글로 바꾸고 **Save changes**를 누릅니다(선택).
+   - 이 칸은 500자까지입니다(공식 문서의 화면에 0/500으로 나옴). listing.md 8절 문구와 고친 내용을 함께 넣으면 넘으므로, 둘을 줄여 합친 글입니다.
+   - 공식 문서에는 '무엇을 고쳤는지' 적는 전용 칸이 나오지 않습니다. 문서는 이 탭이 로그인 정보나 유료 계정이 필요한 항목에 쓸모가 있다고 설명합니다. 심사자가 이 설명을 꼭 읽는다는 근거는 없습니다. (https://developer.chrome.com/docs/webstore/cws-dashboard-test-instructions)
    - 이의 제기(**Appeal**)는 판정이 틀렸을 때 쓰는 길입니다. 이번 지적은 맞으므로 쓰지 않습니다.
 5. **검토를 위해 제출(Submit for review)**. '검토 통과 후 자동 게시'는 켜 둡니다.
 6. 제출한 날과 결과 메일을 확인합니다. 경고 기한이 다가오는데 답이 없으면 One Stop Support(https://support.google.com/chrome_webstore/contact/one_stop_support)로 묻습니다.
@@ -35,7 +37,8 @@ npm run check:store -- dist/web-visualizer-store-<버전>.zip   # 원격 코드 
 
 ## 1. 올릴 zip 준비
 manifest.json이 **zip 맨 위**에 있어야 합니다(폴더로 감싸면 거부됨).
-- 가장 쉬운 길: main에 push하면 GitHub Actions가 Releases(`latest-build`)에 **`web-visualizer-store.zip`**을 함께 올립니다. 그것을 받습니다.
+- 1.0.1은 main에 병합되기 전까지 아래 GitHub 주소가 아니라 로컬 zip(위 '1.0.1 재제출' 1번)을 올립니다.
+- 병합된 뒤 가장 쉬운 길: main에 push하면 GitHub Actions가 Releases(`latest-build`)에 **`web-visualizer-store.zip`**을 함께 올립니다. 그것을 받습니다.
   `https://github.com/Spruce-tone/web_visualizer/releases/latest/download/web-visualizer-store.zip`
 - 로컬에서 만든 것(1.0.0 기준): `D:\side_project\web_visualizer\dist\web-visualizer-store-1.0.0.zip` (약 10MB, 파일 49개: manifest.json, background.js, content/, icons/, lib/, offscreen/, sidepanel/, vendor/). 테스트·qa·fixtures·docs·scripts는 들어 있지 않습니다.
 - 버전을 바꿨다면 zip도 새로 받아야 합니다(스토어는 같은 버전 번호를 두 번 받지 않음).

@@ -1,5 +1,7 @@
-[English - short, paste this into "Test instructions" (under the steps in listing.md section 8)]
-Fix for the Blue Argon warning on 1.0.0: the jsDelivr URL in vendor/transformers/transformers.min.js (default wasmPaths) and the unused helper that could fetch and run an external script were removed. In 1.0.1 all JavaScript and WebAssembly load from the package only. The only files downloaded at run time are public embedding model files from Hugging Face (ONNX weights, tokenizer/config JSON), which are data.
+[English - replace the whole text of "Test instructions > Additional instructions" with this (447 characters, limit 500)]
+1.0.1 fixes the Blue Argon warning: the jsDelivr URL and the unused external-script loader in transformers.min.js are removed. All JavaScript and WebAssembly load from the package only. At run time it downloads only data: YouTube comments and Hugging Face model files (ONNX weights, JSON).
+Test (no login): open a YouTube video, click the toolbar icon, then click "댓글 모아서 분석". The first run downloads a ~234 MB model. Then the comment map appears.
 
-[한국어 - 짧은 설명]
-1.0.0에 받은 Blue Argon 경고를 고쳤습니다. vendor/transformers/transformers.min.js에 있던 jsDelivr 주소(wasmPaths 기본값)와, 외부 스크립트를 받아 실행할 수 있던 쓰지 않는 함수를 지웠습니다. 1.0.1은 모든 JavaScript와 WebAssembly를 패키지 안에서만 불러옵니다. 실행 중에 내려받는 것은 Hugging Face의 공개 임베딩 모델 파일(ONNX 가중치, 토크나이저·설정 JSON)뿐이며 데이터입니다.
+[한국어 - 같은 내용, 확인용]
+1.0.1은 Blue Argon 경고를 고친 판입니다. transformers.min.js에 있던 jsDelivr 주소와, 외부 스크립트를 불러오던 쓰지 않는 함수를 지웠습니다. JavaScript와 WebAssembly는 모두 패키지 안에서만 불러옵니다. 실행 중에 내려받는 것은 데이터뿐입니다: YouTube 댓글 데이터와 Hugging Face 모델 파일(ONNX 가중치, JSON).
+시험 방법(로그인 필요 없음): YouTube 영상을 열고, 툴바 아이콘을 누른 뒤, "댓글 모아서 분석"을 누릅니다. 처음 실행할 때 약 234MB 모델을 내려받습니다. 그다음 댓글 지도가 나타납니다.
