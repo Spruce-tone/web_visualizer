@@ -1,0 +1,5 @@
+[English - short, paste this into "Test instructions" (under the steps in listing.md section 8)]
+Fix for the Blue Argon warning on 1.0.0: the jsDelivr URL in vendor/transformers/transformers.min.js (default wasmPaths) and the unused helper that could fetch and run an external script were removed. In 1.0.1 all JavaScript and WebAssembly load from the package only. The only files downloaded at run time are public embedding model files from Hugging Face (ONNX weights, tokenizer/config JSON), which are data.
+
+[한국어 - 짧은 설명]
+1.0.0에 받은 Blue Argon 경고를 고쳤습니다. vendor/transformers/transformers.min.js에 있던 jsDelivr 주소(wasmPaths 기본값)와, 외부 스크립트를 받아 실행할 수 있던 쓰지 않는 함수를 지웠습니다. 1.0.1은 모든 JavaScript와 WebAssembly를 패키지 안에서만 불러옵니다. 실행 중에 내려받는 것은 Hugging Face의 공개 임베딩 모델 파일(ONNX 가중치, 토크나이저·설정 JSON)뿐이며 데이터입니다.
