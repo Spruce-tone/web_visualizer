@@ -44,6 +44,10 @@ jobs:
           (cd web-visualizer && zip -qr ../web-visualizer-store.zip .)
           ls -lh web-visualizer.zip web-visualizer-store.zip
 
+      # 원격 코드 주소가 하나라도 있으면 릴리스를 올리지 않는다 (1.0.0이 받은 Blue Argon 경고 재발 방지)
+      - name: Check packages for remote code
+        run: npm run check:store -- dist/web-visualizer.zip dist/web-visualizer-store.zip
+
       - name: Publish release (rolling "latest-build")
         env:
           GH_TOKEN: ${{ github.token }}
