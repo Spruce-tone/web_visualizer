@@ -62,7 +62,7 @@ To update: download the zip again, overwrite the same folder, then press ↻ on 
 
 ## Objectivity
 - Scores use **behavior and structure only** (shared wording, number of authors, timing). What a comment claims and whom it is about are never used.
-- **Natural repetition is filtered first** (greetings, short reactions, quoted lyrics). With too little evidence, there is no score but **"not enough evidence"**.
+- **Natural repetition is filtered first** (greetings, common requests, short praise or blame, short reactions, quoted lyrics). With too little evidence, there is no score but **"not enough evidence"**.
 - Every score is shown as a sum of items. An automated **swap test** checks that sentences differing only in their target get the same score.
 - Results are an order to look at, not a verdict that something is "manipulated". It does not infer origin or leanings, and author names are masked by default.
 - Full criteria (Korean): [docs/objectivity.md](docs/objectivity.md) · scoring: [docs/signals.md](docs/signals.md) · validation: [docs/validation.md](docs/validation.md)
