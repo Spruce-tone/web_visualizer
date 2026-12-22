@@ -262,6 +262,37 @@ const sc = signalsFor(condemnSet).sig[0], sp2 = signalsFor(praiseSet).sig[0];
 assert.ok(Math.abs(sc.score - sp2.score) <= 5, `비난/칭찬 문구라도 구조가 같으면 점수가 같다 (${sc.score} vs ${sp2.score})`);
 assert.ok(JSON.stringify(DEFAULT_WEIGHTS).match(/tone|어조|condemn|praise/i) === null, "가중치에 어조 항목이 없다");
 
+// [기준 1·3] 어조 바꿔 넣기: 칭찬과 비난을 서로 바꿔도 판정과 점수가 같다 (한국어·영어, 묶음 크기 3~20명)
+{
+  const crowd = (text, size) => signalsFor(Array.from({ length: size }, (_, i) => mk(text, `t${i}`))).sig[0];
+  const same = (praise, blame, state) => {
+    for (const size of [3, 4, 8, 20]) {
+      const a = crowd(praise, size), b = crowd(blame, size), at = `${size}명 "${praise}" ↔ "${blame}"`;
+      assert.equal(a.state, state, `${at}: 칭찬 쪽 판정`);
+      assert.equal(b.state, state, `${at}: 비난 쪽 판정 (점수 ${b.score})`);
+      assert.equal(a.score, b.score, `${at}: 점수`);
+      assert.deepEqual(a.parts.map((x) => x.points), b.parts.map((x) => x.points), `${at}: 항목별 점수`);
+      if (state === "scored" && size >= 4) assert.ok(b.score >= DEFAULT_WEIGHTS.thresholds.flag, `${at}: 강조 기준을 넘는다 (${b.score})`);
+    }
+  };
+  // 짧고 흔한 평가: 둘 다 점수를 내지 않는다
+  for (const [praise, blame] of [
+    ["최고예요 최고 대박 멋져요", "최악이에요 최악 한심 역겨워요"],
+    ["재밌어요 재밌다 최고입니다 굿", "재미없어요 재미없다 최악입니다 별로"],
+    ["이 영상 최고예요 멋있어요 응원합니다", "이 영상 최악이에요 한심해요 실망입니다"],
+    ["영상 너무 좋아요 예뻐요 귀여워요 짱", "영상 너무 싫어요 별로예요 지루해요 노잼"],
+    ["great video love this awesome", "terrible video hate this awful"],
+    ["wow good video so cool amazing", "ugh bad video so lame horrible"],
+    ["nice nice video thank you", "boring boring video thank you"],
+  ]) same(praise, blame, "natural");
+  // 길고 구체적인 같은 글을 여럿이 쓰면 칭찬이든 비난이든 점수를 받는다
+  for (const [praise, blame] of [
+    ["이번 회차에서 출연자가 설명한 요리 순서는 정말 최고예요 모두 이 내용을 주변에 널리 알려 주세요", "이번 회차에서 출연자가 설명한 요리 순서는 정말 최악이에요 모두 이 내용을 주변에 널리 알려 주세요"],
+    ["제작진이 어제 공개한 공지문을 읽어 보니 너무 멋져요 다음 주 방송 전에 꼭 다시 확인해 보세요", "제작진이 어제 공개한 공지문을 읽어 보니 너무 역겨워요 다음 주 방송 전에 꼭 다시 확인해 보세요"],
+    ["the schedule they announced yesterday is awesome and everyone should share this with their friends before friday", "the schedule they announced yesterday is awful and everyone should share this with their friends before friday"],
+  ]) same(praise, blame, "scored");
+}
+
 // [기준 5] 자연스러운 반복은 점수를 내지 않는다
 const greet = signalsFor([mk("영상 잘 보고 갑니다 감사합니다", "g1"), mk("영상 잘 보고 갑니다 감사합니다!", "g2"), mk("오늘도 영상 잘 보고 갑니다 감사합니다", "g3"), mk("전혀 다른 긴 이야기를 여기에 적어 봅니다 주제도 다르고요", "g4")]).sig[0];
 assert.equal(greet.state, "natural", "흔한 인사·응원");
