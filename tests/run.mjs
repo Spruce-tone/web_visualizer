@@ -305,6 +305,27 @@ assert.ok(JSON.stringify(DEFAULT_WEIGHTS).match(/tone|어조|condemn|praise/i) =
   ]) same(praise, blame, "scored");
 }
 
+// 글자 수가 다른 짝: 글자 수 기준(짧은 반응 6자, 긴 문장 30자)을 두고도 판정과 점수가 같다. 5명이 같은 글을 쓴 묶음으로, 유사도는 고정해 글자 수만 본다
+{
+  const { VERDICT_PAIRS, expandVerdicts } = await import("../lib/signals.js");
+  const five = (text, doc = null) => clusterSignals([[0, 1, 2, 3, 4]], Array.from({ length: 5 }, (_, i) => mk(text, `l${i}`)), [], { doc, sim: () => 0.7 })[0];
+  const alike = (a, b, doc) => { const x = five(a, doc), y = five(b, doc); assert.deepEqual([y.state, y.score], [x.state, x.score], `"${a}" ↔ "${b}"`); return x; };
+  // 검토 표의 짝과 앞뒤에 짧은 말이 붙은 짝
+  for (const [a, b] of [["편집 멋져요", "편집 역겨워요"], ["노래 좋아요", "노래 안 좋아요"], ["노래 신나요", "노래 지루해요"], ["화질 좋네요", "화질 나쁘네요"], ["좋아요 편집", "좋지 않아요 편집"], ["편집 재밌다", "편집 재미 없다"], ["mv good", "mv terrible"], ["cg is fun", "cg is not interesting"], ["wow cg", "ugh cg"], ["와 ㅋㅋ 대박", "와 ㅋㅋ 폭망"]])
+    assert.equal(alike(a, b).state, "natural", `${a}: 짧은 반응`);
+  assert.equal(alike("배경 음악 굿", "배경 음악 별로").state, "scored"); // 흔한 말이 셋 중 하나뿐: 양쪽 다 점수
+  // 모든 짝의 모든 활용형: 짧은 글부터 30자 근처까지
+  const pad = "출연자가설명한요리순서를다시확인하고적어둔내용입니다";
+  for (const [a, b] of expandVerdicts(VERDICT_PAIRS)) a.forEach((w, k) => {
+    for (const f of [(x) => `편집 ${x}`, (x) => `노래 정말 ${x} ㅋ`, (x) => `mv ${x}`, (x) => `the song is ${x}`, ...[23, 24, 25, 26].map((n) => (x) => `${pad.slice(0, n)} 자막 ${x}`)]) alike(f(w), f(b[k]));
+  });
+  // 영상 제목 인용도 표현의 글자 수를 본다
+  alike("노래 좋네요 자막 크기 확인", "노래 나쁘네요 자막 크기 확인", { title: "노래 좋네요 / 노래 나쁘네요", text: "" });
+  // 길고 구체적인 같은 글은 그대로 점수를 받고 '긴 문장' 항목도 받는다
+  const long = alike("이번 회차에서 출연자가 설명한 요리 순서는 정말 멋져요 주변에 널리 알려 주세요", "이번 회차에서 출연자가 설명한 요리 순서는 정말 역겨워요 주변에 널리 알려 주세요");
+  assert.ok(long.parts.some((p) => p.label.includes("긴 문장")));
+}
+
 // 평가 낱말 목록은 짝으로만: 한쪽만 더하거나 활용 꼴 수가 다르면 여기서 실패한다
 {
   const { VERDICT_PAIRS, GREETING, expandVerdicts, isCommonReaction } = await import("../lib/signals.js");
