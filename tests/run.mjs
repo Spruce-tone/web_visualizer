@@ -377,6 +377,30 @@ assert.ok(as[0].score >= 50 && as[0].score === Math.max(0, Math.min(100, as[0].p
 assert.equal(as.find((f) => f.key === "once").state, "hold", "댓글 1개 작성자는 판단 보류");
 assert.equal(as.find((f) => f.key === "n1").score, 0, "평범한 작성자는 0점");
 assert.ok(authorMap(af).list.length >= 2);
+// 흔한 짧은 칭찬·비난은 '다른 사람과 겹치는 댓글'로 세지 않고, 서로 바꿔 넣어도 작성자 점수가 같다. 길고 구체적인 같은 글은 그대로 센다
+{
+  const authorOf = (text, others) => {
+    const list = [mk(text, "me"), mk("저는 자막 크기를 조금 키우면 보기 편하겠다고 생각했습니다", "me"), mk("다음 회차에는 촬영 장소 이야기도 들려주시면 고맙겠습니다", "me"), ...Array.from({ length: others }, (_, i) => mk(text, `o${i}`))];
+    const V = hashEmbed(list.map((c) => c.text)), cl = clustersFromEdges(list.length, edgesFromNeighbors(topKNeighbors(V, 8), 0.6));
+    return authorSignals(authorFeatures(list, cl.ids, cl.groups)).find((f) => f.key === "me");
+  };
+  const long = (w) => `이번 회차에서 출연자가 설명한 요리 순서는 정말 ${w} 모두 이 내용을 주변에 널리 알려 주세요`;
+  for (const others of [1, 4, 8]) {
+    for (const [a, b, overlap] of [
+      ["이 영상 최고예요 멋있어요 응원합니다", "이 영상 최악이에요 한심해요 실망입니다", 0],
+      ["영상 꿀잼 꿀잼이에요", "영상 노잼 노잼이에요", 0],
+      ["this video is awesome so good", "this video is awful not good", 0],
+      [long("최고예요"), long("최악이에요"), 1 / 3],
+    ]) {
+      const x = authorOf(a, others), y = authorOf(b, others);
+      assert.equal(x.crossMatch, overlap, `${others}명 "${a}"`); assert.equal(y.crossMatch, overlap, `${others}명 "${b}"`);
+      assert.equal(x.score, y.score, `${a} ↔ ${b}`); assert.equal(x.score, Math.round(DEFAULT_WEIGHTS.author.crossMatch * overlap));
+    }
+  }
+  // 자기 댓글 되풀이 항목은 그대로 (소유자 결정은 '겹치는 댓글' 항목만)
+  const same3 = Array.from({ length: 3 }, () => mk("이 영상 최고예요 멋있어요 응원합니다", "me"));
+  assert.ok(authorSignals(authorFeatures(same3, [0, 0, 0], [[0, 1, 2]]))[0].parts.some((p) => p.label.includes("되풀이")));
+}
 
 // ---- 추가 패턴 ----
 // 같은 주장 다른 표현: 의미 이웃은 가깝고 문구 유사도는 낮은 쌍만 묶인다
