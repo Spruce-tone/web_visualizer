@@ -1506,6 +1506,21 @@ const { mergeSameKeywordTopics, topicLinkRatio } = await import("../lib/communit
   finish(); await core.idle();
   p2.close();
   assert.equal(phase(1), "done", "끝난 결과도 남는다");
+  // 시작을 알린 창이 바로 닫혀 페이지에 부탁이 가지 않음: 통로가 끝내 열리지 않으면 실패로 끝낸다. 열렸던 작업은 오래 걸려도 그대로
+  {
+    const timers = [], out = [];
+    const c2 = createOffscreenCore({ broadcast: (m) => out.push(m), handler() {}, setTimer: (f) => timers.push(f) });
+    const open = (job) => c2.onConnect({ name: `wv-collect:${job}`, sender: { tab: { id: 1 } }, onDisconnect: { addListener() {} } });
+    const st = () => c2.onMessage({ type: "WV_JOB_GET", tabId: 1 });
+    c2.onMessage({ type: "WV_JOB_START", tabId: 1, videoId: "A", job: "s1" });
+    timers[0]();
+    assert.equal(st().phase, "error"); assert.match(st().error, /다시 분석/); assert.equal(out.at(-1).phase, "error");
+    c2.onMessage({ type: "WV_JOB_START", tabId: 1, videoId: "A", job: "s2" });
+    timers[0](); // 옛 작업의 시계는 새 작업을 끝내지 않는다
+    assert.equal(st().phase, "collecting");
+    open("s2"); timers[1]();
+    assert.equal(st().phase, "collecting", "통로가 열렸으면 오래 모아도 그대로");
+  }
   // 시작 실패 알림(패널): 모으는 중인 그 작업만
   assert.deepEqual(core.onMessage({ type: "WV_JOB_FAIL", tabId: 1, job: "a2", error: "x" }), { ok: false });
   assert.equal(phase(1), "done", "끝난 결과는 실패 알림으로 바뀌지 않는다");
