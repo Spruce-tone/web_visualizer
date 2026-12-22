@@ -51,10 +51,7 @@ let topicCache = new Map(); // 세밀도 값 → 주제 나누기 결과 (분석
 
 $("ver").textContent = "v" + chrome.runtime.getManifest().version;
 if (fixedTab) $("btn-wide").hidden = true;
-if (popupMode) {
-  $("btn-to-panel").hidden = false;
-  $("empty").querySelector("p:last-child").textContent = "댓글을 점으로 찍은 지도가 그려집니다. 비슷한 이야기끼리 모이고, 문구를 베낀 듯한 댓글은 따로 표시됩니다. 이 창은 페이지를 누르면 닫히지만 분석은 끝까지 이어지고, 다시 열면 결과가 그대로 있어요. 결과는 저장하지 않고, 영상 탭을 닫거나 다른 영상으로 가면 사라집니다.";
-}
+if (popupMode) $("btn-to-panel").hidden = false;
 
 const graph = createGraph($("graph"), $("tooltip"), {
   onPick: (i) => {
