@@ -1,3 +1,5 @@
+> **지난 버전(v0.8.0, 2026-11-24)의 기록이다. 지금 지침으로 쓰지 않는다.** 지금 규칙은 [`CLAUDE.md`](../../CLAUDE.md), 그 뒤에 바뀐 것은 [`docs/history.md`](../history.md)를 본다.
+
 # 첫 프롬프트
 
 web_visualizer 작업을 이어받아 줘. 레포는 https://github.com/Spruce-tone/web_visualizer (main, 현재 v0.8.0) 이고, 먼저 `CLAUDE.md`, `docs/handoff/GUIDELINES.md`, `docs/objectivity.md`를 읽어.
