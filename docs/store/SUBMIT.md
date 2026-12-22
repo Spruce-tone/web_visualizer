@@ -7,7 +7,7 @@
 스토어가 1.0.0에 '원격 호스팅 코드 포함' 경고를 보냈습니다. 30일 안에 새 판이 **승인**되어야 등록정보가 남습니다. 심사 기간이 있으니 빨리 냅니다. 이미 있는 항목을 고치는 것이라 아래 2절(새 항목 만들기)은 건너뜁니다.
 
 1. 올릴 파일: `D:\side_project\web_visualizer\dist\web-visualizer-store-1.0.1.zip`
-   - 1.0.1은 2026-12-21에 main에 병합됐습니다. 2026-12-22의 GitHub 릴리스(v1.0.1, build 41) `web-visualizer-store.zip`과 견주면 파일 49개가 같고, 20개에서 줄바꿈 문자만 다릅니다. 둘 중 무엇을 올려도 됩니다.
+   - 1.0.1은 2026-12-21에 main에 병합됐습니다. 2026-12-22의 GitHub 릴리스(v1.0.1, build 41) `web-visualizer-store.zip`과 견주면 파일 49개가 같고, 20개에서 줄바꿈 문자만 다릅니다. 1.0.2가 main에 올라가기 전까지는 둘 중 무엇을 올려도 됩니다. 올라간 뒤의 GitHub zip은 1.0.2이므로 1.0.1 자리에는 위의 로컬 zip만 씁니다.
    - 그 뒤 main에 확장 코드가 더 들어가면 GitHub zip은 판 번호가 같아도 내용이 달라집니다. 그때는 위의 로컬 zip을 쓰거나, 판을 올려 새로 냅니다.
 2. https://chrome.google.com/webstore/devconsole → **Web Visualizer** 항목 → **패키지(Package)** 탭 → **새 패키지 업로드(Upload New Package)** → 위 zip. 버전이 1.0.1로 보이는지 확인합니다.
 3. **개인정보 보호(Privacy practices)** 탭 → 원격 코드: **"아니요, 원격 코드를 사용하지 않습니다"**가 골라져 있는지 확인합니다. 다른 칸은 바뀐 것이 없습니다(권한·데이터 그대로).

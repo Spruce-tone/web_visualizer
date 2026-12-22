@@ -143,7 +143,7 @@ Analyze the public comments of a YouTube video page on the user's device and sho
 ```
 1. Open any YouTube video page (e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw) and click the toolbar icon. The side panel opens (the popup mode can be chosen in "아이콘을 누르면").
 2. Click "댓글 모아서 분석" (Collect and analyze). The first run downloads a public embedding model (~234 MB) from Hugging Face; later runs reuse the browser cache.
-3. The map, topic list and signal tabs appear. Nothing is stored or sent; closing the tab discards the result.
+3. The map, topic list and signal tabs appear. Nothing is stored or sent; closing the tab discards the analysis, and a window that is already open keeps its result in memory only until it is closed.
 No account or login is needed.
 ```
 
