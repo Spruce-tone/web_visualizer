@@ -1511,6 +1511,12 @@ function loadYouTube({ fetch, sendMessage = async () => {}, connect = () => ({ d
   assert.match(r.fallback, /429/); assert.equal(r.col.method, "dom");
 }
 
+// 의미 임베딩은 지도 배치에 쓰이므로 모델 지시문이 어조·주장을 묻지 않는다 (docs/objectivity.md)
+{
+  const { MODELS } = await import("../lib/embed/semantic.js");
+  for (const [k, m] of Object.entries(MODELS)) assert.doesNotMatch(m.format("댓글"), /stance|sentiment|emotion|opinion/i, k);
+}
+
 // 서비스 워커(background.js): 탭이 닫히거나 YouTube 밖으로 나가면 offscreen에 지우라고 알린다. offscreen 문서 만들기
 {
   const L = {}, sent = [], created = [];
