@@ -23,7 +23,8 @@
     return new URL(location.href).searchParams.get("v");
   }
 
-  function parseComment(el, docId, parentId) {
+  /** @param {(key:string)=>number} serial 댓글 번호를 못 읽었을 때 쓸 순번 (같은 댓글이면 같은 값) */
+  function parseComment(el, docId, parentId, serial) {
     const timeEl = el.querySelector(SEL.time);
     const href = timeEl && (timeEl.getAttribute("href") || timeEl.querySelector("a")?.getAttribute("href"));
     const lc = href ? new URL(href, location.origin).searchParams.get("lc") : null;
@@ -33,7 +34,8 @@
     const t = WV.parseRelativeTime(timeRaw);
     const text = WV.text(el.querySelector(SEL.content));
     return {
-      id: lc || `${docId}:${parentId || "root"}:${text.slice(0, 24)}:${WV.text(authorEl)}`,
+      // 예비 id에는 작성자 이름과 본문을 넣지 않는다: id는 이름을 가리고 내려받은 파일에도 남는다
+      id: lc || `${docId}:dom:${serial(`${parentId || "root"}:${text.slice(0, 24)}:${WV.text(authorEl)}`)}`,
       docId,
       parentId: parentId || null,
       author: WV.text(authorEl),
@@ -53,16 +55,18 @@
 
     const comments = [];
     const seen = new Set();
+    const serials = new Map();
+    const serial = (key) => { if (!serials.has(key)) serials.set(key, serials.size + 1); return serials.get(key); };
     document.querySelectorAll(SEL.thread).forEach((thread) => {
       const nodes = thread.querySelectorAll(SEL.comment);
       if (!nodes.length) return;
-      const top = parseComment(nodes[0], doc.id, null);
+      const top = parseComment(nodes[0], doc.id, null, serial);
       const replyRaw = WV.text(thread.querySelector(SEL.replyButton));
       top.meta.replyCount = WV.parseCount((replyRaw.match(/[\d.,]+\s*(천|만|K|M)?/i) || [""])[0]);
       if (!seen.has(top.id)) { seen.add(top.id); comments.push(top); }
       // 펼쳐진 답글만 수집 (M0에서는 자동으로 펼치지 않음)
       for (let i = 1; i < nodes.length; i++) {
-        const r = parseComment(nodes[i], doc.id, top.id);
+        const r = parseComment(nodes[i], doc.id, top.id, serial);
         if (!seen.has(r.id)) { seen.add(r.id); comments.push(r); }
       }
     });

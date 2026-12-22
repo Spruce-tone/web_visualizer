@@ -10,7 +10,7 @@ import { createLayout, thinEdges } from "../lib/layout.js";
 import { timeHistogram } from "../lib/analyze.js";
 import { clusterSignals } from "../lib/signals.js";
 import { DEFAULT_WEIGHTS, loadCalibrated } from "../lib/weights.js";
-import { authorFeatures, authorSignals, authorMap } from "../lib/authors.js";
+import { authorFeatures, authorSignals, authorMap, maskMentions } from "../lib/authors.js";
 import { pileOns, SessionMemory } from "../lib/patterns.js";
 import { TONE_LABEL } from "../lib/tone.js";
 import { createGraph, TOPIC_COLORS, TAG_COLORS } from "./graph.js";
@@ -1233,6 +1233,7 @@ $("btn-export").onclick = () => {
     ...c,
     author: mask ? nameOf(keyOf(c), c.author) : c.author,
     authorId: mask ? null : c.authorId,
+    text: mask ? maskMentions(c.text) : c.text,
     topic: V.kwByCluster.get(V.topic.ids[i])?.join(", ") || null,
     copySuspect: V.flagged.has(i),
     myCategory: tags[i + 1] >= 0 ? tagDefs[tags[i + 1]] : null,

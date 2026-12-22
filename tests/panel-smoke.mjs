@@ -285,6 +285,25 @@ assert.equal(api.state().shown, "comments");
 byId("mask").checked = false;
 api.rebuild();
 
+// 4-1) 내려받기: 이름 가리기를 켜면 작성자, 채널 id, 본문의 @아이디가 파일에 남지 않는다. 끄면 원래대로
+{
+  const okUrl = [URL.createObjectURL, URL.revokeObjectURL];
+  let blob = null;
+  URL.createObjectURL = (b) => ((blob = b), "blob:x"); URL.revokeObjectURL = () => {};
+  const text0 = api.state().S.comments[replyIdx].text;
+  api.state().S.comments[replyIdx].text = "@starter " + text0;
+  byId("mask").checked = true;
+  byId("btn-export").onclick();
+  const masked = JSON.parse(await blob.text()).comments;
+  assert.equal(masked[replyIdx].text, "@(가림) " + text0);
+  assert.ok(!/starter|repeater/.test(JSON.stringify(masked)), "작성자 이름이 어디에도 없다");
+  byId("mask").checked = false;
+  byId("btn-export").onclick();
+  assert.equal(JSON.parse(await blob.text()).comments[replyIdx].text, "@starter " + text0);
+  api.state().S.comments[replyIdx].text = text0;
+  [URL.createObjectURL, URL.revokeObjectURL] = okUrl;
+}
+
 // 5) 크게 보기로 넘겨줄 상태는 JSON으로 직렬화 가능해야 한다
 const snap = JSON.parse(JSON.stringify(api.snapshot()));
 assert.equal(snap.S.comments.length, comments.length);

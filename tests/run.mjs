@@ -1428,11 +1428,11 @@ const { mergeSameKeywordTopics, topicLinkRatio } = await import("../lib/communit
 }
 
 // YouTube 어댑터(content/youtube.js)를 가짜 페이지에 불러온다. fetch와 확장 메시지만 바꿔 끼운다
-function loadYouTube({ fetch, sendMessage = async () => {}, connect = () => ({ disconnect() {} }) }) {
+function loadYouTube({ fetch, threads = [], sendMessage = async () => {}, connect = () => ({ disconnect() {} }) }) {
   let listener = null;
   const c = { btoa, atob, URL, Date, setTimeout: (f) => setTimeout(f, 0), fetch, history: {}, CustomEvent: class {},
     location: { href: "https://www.youtube.com/watch?v=VID", origin: "https://www.youtube.com", hash: "" },
-    document: { title: "영상", querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} },
+    document: { title: "영상", querySelector: () => null, querySelectorAll: (s) => (/^ytd-comment-thread/.test(s) ? threads : []), addEventListener() {}, removeEventListener() {} },
     addEventListener() {},
     chrome: { runtime: { onMessage: { addListener: (f) => (listener = f), removeListener() {} }, sendMessage, connect } } };
   c.globalThis = c; c.window = c;
@@ -1509,6 +1509,27 @@ function loadYouTube({ fetch, sendMessage = async () => {}, connect = () => ({ d
   assert.equal(r.fallback, undefined); assert.equal(r.n, 200);
   r = await collect("top", { fail: from("top", 0) });
   assert.match(r.fallback, /429/); assert.equal(r.col.method, "dom");
+}
+
+// 화면 댓글 수집에서 댓글 번호를 못 읽을 때의 예비 id: 작성자 이름과 본문이 들어가지 않고, 서로 다른 댓글은 구분된다
+{
+  const node = (author, text) => ({ querySelector: (s) => (s === "#author-text" ? { textContent: author, getAttribute: () => null, querySelector: () => null } : s === "#content-text" ? { textContent: text } : null) });
+  const thread = (...nodes) => ({ querySelectorAll: () => nodes, querySelector: () => null });
+  const same = "같은 문구를 그대로 붙여 넣은 댓글입니다 널리 알려 주세요";
+  const yt = loadYouTube({ fetch: null, threads: [thread(node("@hong", same), node("@kim", "@hong 동의합니다")), thread(node("@lee", same)), thread(node("@hong", same))] });
+  const { comments } = (await yt.ask({ type: "WV_EXTRACT" })).data;
+  assert.equal(comments.length, 3, "작성자가 다르면 문구가 같아도 따로, 같은 사람의 같은 댓글은 하나로");
+  assert.equal(new Set(comments.map((c) => c.id)).size, 3);
+  assert.equal(comments[1].parentId, comments[0].id);
+  assert.ok(comments.every((c) => !/hong|kim|lee|같은|동의/.test(c.id)), comments.map((c) => c.id).join());
+}
+
+// 내려받는 파일의 이름 가리기: 본문의 @아이디도 가린다 (이메일 주소와 일반 글은 그대로)
+{
+  const { maskMentions } = await import("../lib/authors.js");
+  assert.equal(maskMentions("@hong-gil.dong_1 맞아요"), "@(가림) 맞아요");
+  assert.equal(maskMentions("동의 @홍길동 @user-ab12cd, 감사"), "동의 @(가림) @(가림), 감사");
+  assert.equal(maskMentions("문의 a@b.com 5 @ 3"), "문의 a@b.com 5 @ 3");
 }
 
 // 의미 임베딩은 지도 배치에 쓰이므로 모델 지시문이 어조·주장을 묻지 않는다 (docs/objectivity.md)
