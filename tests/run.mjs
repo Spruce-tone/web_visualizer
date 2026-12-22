@@ -420,6 +420,10 @@ assert.ok(authorMap(af).list.length >= 2);
       assert.equal(x.score, y.score, `${a} ↔ ${b}`); assert.equal(x.score, Math.round(DEFAULT_WEIGHTS.author.crossMatch * overlap));
     }
   }
+  // 되풀이에서 아주 짧은 댓글을 빼는 기준(10자)도 어조로 갈리지 않는다
+  const repeat = (text) => authorSignals(authorFeatures([1, 2, 3].map(() => mk(text, "me")), [0, 0, 0], [[0, 1, 2]]))[0].score;
+  for (const [a, b] of [["오늘 영상 정말 멋져요", "오늘 영상 정말 역겨워요"], ["배경 음악 너무 좋아요", "배경 음악 너무 안 좋아요"], ["the cg is good", "the cg is terrible"], [long("멋져요"), long("역겨워요")]]) assert.equal(repeat(a), repeat(b), `되풀이 ${a} ↔ ${b}`);
+  assert.ok(repeat(long("역겨워요")) > 0);
   // 자기 댓글 되풀이 항목은 그대로 (소유자 결정은 '겹치는 댓글' 항목만)
   const same3 = Array.from({ length: 3 }, () => mk("이 영상 최고예요 멋있어요 응원합니다", "me"));
   assert.ok(authorSignals(authorFeatures(same3, [0, 0, 0], [[0, 1, 2]]))[0].parts.some((p) => p.label.includes("되풀이")));
