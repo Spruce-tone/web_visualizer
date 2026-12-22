@@ -24,6 +24,8 @@ if (zips.length) {
 }
 
 const check = (file, text) => checkFiles(new Map([[file, Buffer.from(text)]]), { complete: false });
+const TF = "vendor/transformers/transformers.min.js";
+const CSP = "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'";
 // 걸려야 하는 것
 for (const [file, text] of [
   ["vendor/transformers/transformers.min.js", "M.wasm.wasmPaths=`https://cdn.jsdelivr.net/npm/@huggingface/transformers@${v}/dist/`"],
@@ -44,9 +46,59 @@ for (const [file, text] of [
   ["vendor/x.wasm", `\0\0https://example.com/a.wasm\0`],
   ["vendor/transformers/transformers.min.js", `$e=async e=>{let t=await(await fetch(e,{credentials:"same-origin"})).blob();return URL.createObjectURL(t)},Se=async e=>(await import(e)).default,`],
   ["manifest.json", `{"content_security_policy":{"extension_pages":"script-src 'self' blob:"}}`],
+  // 1.0.1 독립 검토 R1에서 놓친 형태
+  ["lib/x.js", `(0,eval)(s)`],
+  ["lib/x.js", `globalThis.eval(s)`],
+  ["lib/x.js", `self["eval"](s)`],
+  ["lib/x.js", `const F=Function; F("return 1")()`],
+  ["lib/x.js", `window.Function(s)()`],
+  ["lib/x.js", `Reflect.construct(Function,[s])`],
+  ["lib/x.js", `Reflect.construct(C,[s])`],
+  ["lib/x.js", `(()=>{}).constructor("alert(1)")()`],
+  ["lib/x.js", `setTimeout("x()",1)`],
+  ["lib/x.js", `import/**/(u)`],
+  ["lib/x.js", `import /* a */ ( // b\n u)`],
+  ["lib/x.js", `import.source(u)`],
+  ["lib/x.js", `const W=Worker; new W(u)`],
+  ["lib/x.js", `const { Worker: W } = globalThis; new W(u)`],
+  ["lib/x.js", `new globalThis.Worker(u)`],
+  ["lib/x.js", `new self["Worker"](u)`],
+  ["lib/x.js", `new Worker/**/(u)`],
+  ["lib/x.js", `WebAssembly.instantiateStreaming(fetch(u))`],
+  ["lib/x.js", `const { compileStreaming: c } = WebAssembly; c(fetch(u))`],
+  ["lib/x.js", `WebAssembly.instantiate(bytes, {})`],
+  ["lib/x.js", `new WebAssembly.Module(bytes)`],
+  ["lib/x.js", `navigator.serviceWorker.register(u)`],
+  ["lib/x.js", `ctx.audioWorklet.addModule(u)`],
+  ["lib/x.js", `chrome.userScripts.register([{ id, js: [{ code }] }])`],
+  ["lib/x.js", `document.createElement("scr"+"ipt")`],
+  ["lib/x.js", `const t="scr"+"ipt";document.createElement(t)`],
+  ["lib/x.js", `document.createElement("iframe").srcdoc = s`],
+  ["lib/x.js", `const u="https:"+"//evil.example/a.js"`],
+  ["lib/x.js", `const u="\\x68ttps://evil.example/a.js"`],
+  ["lib/x.js", `const u="\\u0068ttps://evil.example/a"`],
+  ["lib/x.js", "fetch(`${p}//${h}/a.wasm`)"],
+  ["sidepanel/x.html", `<link rel="modulepreload" href="//evil.example/a.js">`],
+  ["sidepanel/x.html", `<button onclick="x()">`],
+  ["sidepanel/x.html", `<iframe srcdoc="x">`],
+  ["sidepanel/x.html", `<a href="javascript:x()">`],
+  [TF, `fetch("https://huggingface.co/"+repo+"/a.mjs")`], // 허용한 주소 뒤에 코드 파일 이름
+  [TF, "fetch(`https://huggingface.co/${repo}/a.mjs`)"],
+  [TF, "var t=Function;if(!(t instanceof Function))throw 1;t(s)"], // 예외는 살펴본 글과 똑같을 때만
+  ["manifest.json", JSON.stringify({ content_security_policy: { extension_pages: CSP, sandbox: "sandbox allow-scripts; script-src https: 'unsafe-eval'" } })],
+  ["manifest.json", JSON.stringify({ content_security_policy: { extension_pages: CSP }, sandbox: { pages: ["a.html"] } })],
 ]) assert.ok(check(file, text).length > 0, `걸려야 하는데 통과: ${file} ${text}`);
 // 통과해야 하는 것
+const NEW_ = "var t=Function;if(!(t instanceof Function))throw new TypeError(`new_ called with constructor type ${typeof t} which is not a function`)";
+assert.equal(check(TF, `${NEW_};${NEW_}`).length > 0, true, "예외는 한 곳만");
+assert.ok(check("lib/x.js", NEW_).length > 0, "예외는 그 파일에서만");
 for (const [file, text] of [
+  [TF, NEW_], // R2: 패키지 안 글자로만 함수를 만드는 Emscripten 도우미
+  ["manifest.json", JSON.stringify({ content_security_policy: { extension_pages: CSP } })],
+  ["lib/x.js", `import(/* 주석 */ "./a.js"); setTimeout(() => f("a"), 1); setTimeout(f, 1)`],
+  ["lib/x.js", `if (typeof Worker === "undefined") evaluate(); // Web Worker, worker = null`],
+  ["lib/x.js", `document.createElement(tag); new e.constructor(n + 1); chrome.scripting.executeScript({ files: ["content/parse.js"] })`],
+  ["sidepanel/x.html", `<button id="go" data-on="1">켜기</button>`],
   ["lib/x.js", `const { a } = await import("./embed/semantic.js"); // 주석`],
   ["lib/x.js", `new Worker(new URL("../lib/analysis-worker.js", import.meta.url), { type: "module" })`],
   ["sidepanel/x.html", `<script type="module" src="sidepanel.js"></script>`],
