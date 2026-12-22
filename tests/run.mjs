@@ -367,6 +367,19 @@ assert.ok(JSON.stringify(DEFAULT_WEIGHTS).match(/tone|어조|condemn|praise/i) =
     a.forEach((w, k) => { for (const f of frames) agree(f(w), f(b[k]), k ? [5] : [3, 5, 9]); });
     for (const w of [...a, ...b]) assert.equal(cluster(`영상 ${w}`, 5)[0], "natural", w);
   }
+  // 꾸미는 꼴("재밌는 영상")과 '-게' 꼴("좋게 봤습니다"): 목록의 모든 풀이말·이름씨 짝에 양쪽 똑같이 붙는다
+  {
+    const around = [(x) => `${x} 영상`, (x) => `${x} 방송`, (x) => `${x} 목소리`, (x) => `이런 ${x} 노래`, (x) => `${x} 봤습니다`, (x) => `너무 ${x} 봤어요`, (x) => `${x} 잘 봤습니다`, (x) => `${x} 보고 갑니다`, (x) => `안 ${x} 편집`, (x) => `오늘 자막 ${x} 노래`, (x) => `${pad.slice(0, 22)} ${x} 자막`];
+    const said = ([a, b]) => { for (const f of around) agree(f(a), f(b), [3, 5, 9]); };
+    [["좋게", "나쁘게"], ["재밌게", "재미없게"], ["멋지게", "역겹게"], ["재밌는", "재미없는"], ["재미있는", "재미 없는"], ["멋있는", "형편없는"], ["귀여운", "징그러운"], ["흥미로운", "지루한"], ["유익한", "쓸데없는"], ["아름다운", "끔찍한"], ["좋은", "나쁜"], ["예쁜", "이상한"], ["멋진", "역겨운"], ["신나는", "짜증나는"],
+      ["좋았던", "나빴던"], ["최고인", "최악인"], ["좋은", "좋지 않은"], ["좋게", "좋지 않게"], ["기다린", "지겨운"], ["구독한", "구독 취소한"], ["감사한", "유감인"]].forEach(said);
+    const forms = [...expandPairs(VERDICT_PAIRS), ...actions], has = (a, b) => forms.some(([x, y]) => x.some((w, k) => w === a && y[k] === b));
+    for (const [a, b] of [["좋게", "싫게"], ["재밌는", "재미없는"], ["귀여운", "징그러운"], ["멋진", "역겨운"], ["예쁜", "이상한"], ["좋은", "싫은"], ["최고인", "최악인"], ["기다린", "지겨운"]]) assert.ok(has(a, b), `${a}/${b}`);
+    for (const [a, b] of forms) a.forEach((w, k) => { if (/[가-힣]/.test(w)) for (const f of around) agree(f(w), f(b[k])); });
+    for (const [a, b] of [["재밌는 영상", "재미없는 영상"], ["좋게 봤습니다", "나쁘게 봤습니다"]]) for (const t of [a, b]) assert.equal(cluster(t, 5)[0], "natural", t);
+    // 꾸미는 말 하나로 구체적인 말이 빠지지는 않는다: 3자 이상인 대상 하나, 또는 구체적인 말이 둘이면 그대로 점수를 받는다
+    for (const t of ["한심한 제작진", "훌륭한 제작진", "지루한 표절 편집", "완벽한 표절 편집", "자막 재미없게 편집한 제작진", "자막 재밌게 편집한 제작진"]) assert.equal(cluster(t, 5)[0], "scored", t);
+  }
   // 구독·구독 취소를 부추기는 말은 흔한 말로 치지 않는다: 양쪽 모두, 같은 점수를 받는다
   for (const [a, b] of check(CALL_PAIRS, [...actions, ...expandPairs(VERDICT_PAIRS)].flat(2))) a.forEach((w, k) => {
     for (const f of [...frames, (x) => `영상 ${x} 감사합니다`]) agree(f(w), f(b[k]));
