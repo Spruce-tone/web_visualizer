@@ -328,8 +328,8 @@ assert.ok(JSON.stringify(DEFAULT_WEIGHTS).match(/tone|어조|condemn|praise/i) =
 
 // 평가 낱말 목록은 짝으로만: 한쪽만 더하거나 활용 꼴 수가 다르면 여기서 실패한다
 {
-  const { VERDICT_PAIRS, ACTION_PAIRS, NEUTRAL, expandPairs, isCommonReaction } = await import("../lib/signals.js");
-  const slots = { noun: 1, adj: 4, en: 1, verb: 4, ask: 3, word: 1 };
+  const { VERDICT_PAIRS, ACTION_PAIRS, CALL_PAIRS, NEUTRAL, expandPairs, isCommonReaction } = await import("../lib/signals.js");
+  const slots = { noun: 1, adj: 4, en: 1, verb: 4, ask: 3, call: 3, word: 1 };
   const check = (pairs, others = []) => {
     for (const [kind, list] of Object.entries(pairs)) for (const p of list.split(/\s+/).filter(Boolean)) {
       const sides = p.split("/");
@@ -367,10 +367,16 @@ assert.ok(JSON.stringify(DEFAULT_WEIGHTS).match(/tone|어조|condemn|praise/i) =
     a.forEach((w, k) => { for (const f of frames) agree(f(w), f(b[k]), k ? [5] : [3, 5, 9]); });
     for (const w of [...a, ...b]) assert.equal(cluster(`영상 ${w}`, 5)[0], "natural", w);
   }
+  // 구독·구독 취소를 부추기는 말은 흔한 말로 치지 않는다: 양쪽 모두, 같은 점수를 받는다
+  for (const [a, b] of check(CALL_PAIRS, [...actions, ...expandPairs(VERDICT_PAIRS)].flat(2))) a.forEach((w, k) => {
+    for (const f of [...frames, (x) => `영상 ${x} 감사합니다`]) agree(f(w), f(b[k]));
+    for (const x of [w, b[k]]) assert.equal(cluster(x, 5)[0], "scored", x);
+  });
+  for (const [a, b] of [["구독해 주세요", "구독 취소해 주세요"], ["구독 눌러 주세요", "구독 취소해 주세요"], ["구독합시다", "구독 취소합시다"]]) for (const f of [...frames, (x) => `영상 ${x} 감사합니다`]) { agree(f(a), f(b), [3, 5, 9]); assert.equal(isCommonReaction([{ text: `영상 ${b}` }]), false, b); }
   // 실제로 쓰는 띄어쓰기로 적은 짝 (재검토 표와 소유자 결정의 예)
   for (const [a, b] of [["구독 누르고 갑니다", "구독 취소하고 갑니다"], ["구독하고 갑니다", "구독 취소하고 갑니다"], ["구독 박고 갑니다", "구독취소하고 갑니다"], ["구독합니다", "구독 취소합니다"], ["구독 눌렀어요", "구독 끊었어요"], ["계속해 주세요", "그만하세요"], ["계속해 주세요", "그만해 주세요"],
     ["화이팅 화이팅", "그만하세요 그만하세요"], ["힘내세요", "반성하세요"], ["힘내세요 힘내세요", "반성하세요 반성하세요"], ["잘 보고 갑니다", "괜히 보고 갑니다"], ["잘 봤습니다", "괜히 봤습니다"], ["수고하셨습니다", "헛수고하셨습니다"], ["기다렸어요", "지겨웠어요"], ["감사합니다", "유감입니다"], ["축하드려요", "유감이에요"],
-    ["좋아요 누르고 갑니다", "싫어요 누르고 갑니다"], ["좋아요 누르고 갑니다", "좋아요 안 누르고 갑니다"], ["구독 누르고 갑니다", "구독 안 누르고 갑니다"], ["보고 갑니다", "안 보고 갑니다"], ["봤습니다", "안 봤습니다"], ["thanks for", "shame on"], ["thank you", "shame on you"], ["thank you so much", "shame on you so much"], ["keep it up", "stop it"], ["please keep it up", "please stop it"], ["congratulations", "shame"]])
+    ["좋아요 누르고 갑니다", "싫어요 누르고 갑니다"], ["좋아요 누르고 갑니다", "좋아요 안 누르고 갑니다"], ["구독 누르고 갑니다", "구독 안 누르고 갑니다"], ["보고 갑니다", "안 보고 갑니다"], ["봤습니다", "안 봤습니다"], ["thanks for", "shame on"], ["thank you", "shame on you"], ["thank you so much", "shame on you so much"], ["keep it up", "stop it"], ["keep going", "stop now"], ["thanks a lot", "shame on you"], ["구독 완료했습니다", "구독 취소했습니다"], ["please keep it up", "please stop it"], ["congratulations", "shame"]])
     for (const f of frames) { agree(f(a), f(b), [3, 5, 9]); assert.equal(cluster(`영상 ${a}`, 5)[0], "natural", a); }
   // 구체적인 말이 절반을 넘으면 어느 쪽이든 그대로 점수를 받는다
   for (const w of ["계속해 주세요", "그만하세요"]) assert.equal(cluster(`출연자 요리 순서 설명 ${w}`, 5)[0], "scored", w);
