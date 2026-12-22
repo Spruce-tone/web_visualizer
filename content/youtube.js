@@ -127,22 +127,33 @@
     // 댓글 섹션 → 정렬 메뉴(인기/최신) endpoint
     const section = [...WV.searchDict(data, "itemSectionRenderer")].find((s) => WV.first(s, "continuationItemRenderer"));
     if (!section) throw new Error("댓글이 꺼져 있거나 찾을 수 없어요.");
-    let first = await callNext(WV.first(WV.first(section, "continuationItemRenderer"), "continuationEndpoint"), cfg);
+    const request = (ep) => WV.withBackoff(() => callNext(ep, cfg), { stop: stopped });
+    const first = await request(WV.first(WV.first(section, "continuationItemRenderer"), "continuationEndpoint"));
     const sortItems = WV.first(first, "sortFilterSubMenuRenderer")?.subMenuItems || [];
     const comments = [];
     const seen = new Set();
     let total = null;
     let complete = true;
+    let pool = null, limited = false, noReplies = false;
 
-    // 한 가지 정렬로 limit 개까지 모은다
+    // 한 가지 정렬로 limit 개까지 모은다. 물러났다 다시 해도 막히면 모은 것까지로 끝낸다(limited). 하나도 못 모았으면 던진다 → 화면 댓글로 대체
     async function drain(sortEndpoint, limit) {
       const queue = [];
       let pending = sortEndpoint ? null : first; // 정렬 메뉴가 없으면 첫 응답부터 바로 사용
       if (sortEndpoint) queue.push(sortEndpoint);
       while ((pending || queue.length) && comments.length < limit && !stopped()) {
         const ep = pending ? null : queue.shift();
-        const resp = pending || (await WV.withBackoff(() => callNext(ep, cfg), { stop: stopped }));
+        let resp = pending;
         pending = null;
+        if (!resp) {
+          try { resp = await request(ep); }
+          catch (e) {
+            if (!comments.length) throw e;
+            limited = !stopped(); // 쉬는 동안 중지했으면 '요청 제한'이 아니라 '중지'
+            complete = false;
+            return;
+          }
+        }
         const r = WV.parseInnertubeComments(resp, doc.id, { includeReplies });
         if (r.error && !comments.length) throw new Error(r.error);
         if (r.total) total = r.total;
@@ -159,7 +170,6 @@
       if (queue.length || stopped()) complete = false;
     }
 
-    let pool = null, limited = false, noReplies = false;
     if (sort === "random" && sortItems.length >= 2) {
       // 고르게 무작위: 최신순(좋아요와 무관한 순서)으로 원댓글 후보를 뽑을 수의 3배까지 훑은 뒤, 씨앗이 정해진 무작위로 뽑는다(WV.sampleRandom).
       // 후보가 영상의 모든 원댓글을 덮으면 전체에서 균등 추출이고, 댓글이 아주 많으면 '최근 후보 중 균등 추출'이 된다.
@@ -180,7 +190,7 @@
       await drain(sortItems[0].serviceEndpoint, Math.ceil(max / 2));
       const topDone = complete;
       complete = true;
-      if (!topDone && !stopped()) await drain(sortItems[1].serviceEndpoint, max);
+      if (!topDone && !limited && !stopped()) await drain(sortItems[1].serviceEndpoint, max);
       else complete = topDone;
     } else {
       await drain(sortItems[sort === "new" ? 1 : 0]?.serviceEndpoint, max);

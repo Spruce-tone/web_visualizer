@@ -1457,6 +1457,60 @@ function loadYouTube({ fetch, sendMessage = async () => {}, connect = () => ({ d
   assert.deepEqual(log, ["open wv-collect:j9", "WV_COLLECTED", "close"]);
 }
 
+// 인기순·최신순·반반 수집(content/youtube.js collectAll): 중간에 막혀도 모은 댓글을 남기고 limited를 켠다. 첫 요청도 물러났다 다시 한다
+{
+  const cont = (token) => ({ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token } } } });
+  const watch = `<script>ytcfg.set({"INNERTUBE_API_KEY":"K","INNERTUBE_CONTEXT":{"client":{"clientVersion":"2.1"}}});</script><script>var ytInitialData = ${JSON.stringify({ a: { itemSectionRenderer: { contents: [cont("first")] } } })};</script>`;
+  // 정렬마다 20개씩 10쪽. fail(token, 그 주소의 몇 번째 요청)이 상태 번호를 주면 그 상태로 거절한다
+  const collect = async (sort, { fail = () => 0, max = 1000, onCall = () => {} } = {}) => {
+    const calls = [], tries = {};
+    const yt = loadYouTube({
+      fetch: async (url, o) => {
+        if (!o?.body) return { text: async () => watch };
+        const token = JSON.parse(o.body).continuation;
+        calls.push(token); tries[token] = (tries[token] || 0) + 1;
+        onCall(token, yt);
+        const status = fail(token, tries[token]);
+        if (status) return { ok: false, status };
+        if (token === "first") return { ok: true, json: async () => ({ sortFilterSubMenuRenderer: { subMenuItems: ["top", "new"].map((k) => ({ serviceEndpoint: { continuationCommand: { token: `${k}:0` } } })) } }) };
+        const [kind, page] = token.split(":");
+        return { ok: true, json: async () => ({
+          reloadContinuationItemsCommand: { targetId: "comments-section", continuationItems: Number(page) < 9 ? [cont(`${kind}:${Number(page) + 1}`)] : [] },
+          list: Array.from({ length: 20 }, (_, i) => ({ commentEntityPayload: { properties: { commentId: `${kind}-${page}-${i}`, content: { content: "댓글" } }, author: { displayName: "@a" } } })),
+        }) };
+      },
+    });
+    const r = await yt.ask({ type: "WV_COLLECT_ALL", options: { max, sort } });
+    return { n: r.data.comments.length, col: r.data.doc.meta.collection, fallback: r.fallback, calls };
+  };
+  const from = (k, page, status = 429) => (token) => (token.startsWith(k) && Number(token.split(":")[1]) >= page ? status : 0);
+  for (const [sort, k] of [["top", "top"], ["new", "new"]]) {
+    const ok = await collect(sort);
+    assert.equal(ok.n, 200); assert.equal(ok.col.limited, false); assert.equal(ok.col.complete, true);
+    const r = await collect(sort, { fail: from(k, 4) });
+    assert.equal(r.fallback, undefined, `${sort}: 화면 댓글로 대체하지 않는다`);
+    assert.equal(r.n, 80, `${sort}: 막히기 전까지 모은 댓글을 남긴다`);
+    assert.equal(r.col.method, "innertube"); assert.equal(r.col.limited, true); assert.equal(r.col.complete, false);
+    assert.equal(r.calls.filter((t) => t === `${k}:4`).length, 4, "4번까지만 다시 한다");
+  }
+  // 반반: 인기순에서 막히면 최신순을 또 두드리지 않는다. 최신순에서 막히면 인기순에서 모은 것까지 남는다
+  let r = await collect("mix", { fail: from("top", 4) });
+  assert.equal(r.n, 80); assert.equal(r.col.limited, true); assert.ok(!r.calls.some((t) => t.startsWith("new")));
+  r = await collect("mix", { max: 100, fail: from("new", 1) });
+  assert.equal(r.n, 70); assert.equal(r.col.limited, true); assert.equal(r.col.complete, false);
+  // 거절(403)도 모은 것은 남긴다. 다시 두드리지는 않는다
+  r = await collect("top", { fail: from("top", 2, 403) });
+  assert.equal(r.n, 40); assert.equal(r.col.limited, true); assert.equal(r.calls.filter((t) => t === "top:2").length, 1);
+  // 물러나 쉬는 동안 중지: 모은 것을 남기고, '요청 제한'이 아니라 '중지'로 알린다
+  r = await collect("top", { fail: from("top", 2), onCall: (t, yt) => { if (t === "top:2") yt.ask({ type: "WV_CANCEL" }); } });
+  assert.equal(r.n, 40); assert.equal(r.col.cancelled, true); assert.equal(r.col.limited, false);
+  // 첫 요청: 잠깐 막히면 다시 해서 이어 간다. 끝내 막히고 모은 것이 없으면 지금처럼 화면 댓글로 대체
+  r = await collect("top", { fail: (t, n) => (t === "first" && n < 3 ? 429 : 0) });
+  assert.equal(r.fallback, undefined); assert.equal(r.n, 200);
+  r = await collect("top", { fail: from("top", 0) });
+  assert.match(r.fallback, /429/); assert.equal(r.col.method, "dom");
+}
+
 // 서비스 워커(background.js): 탭이 닫히거나 YouTube 밖으로 나가면 offscreen에 지우라고 알린다. offscreen 문서 만들기
 {
   const L = {}, sent = [], created = [];
