@@ -388,6 +388,14 @@ assert.equal(byId("video-changed").hidden, true, "새 영상을 분석하면 안
   fixture.doc.meta.collection.noReplies = true; // 후보 단계에서 막힘 → 답글 0개
   await byId("btn-all").onclick();
   assert.ok(String(byId("status").textContent).includes("답글은 받지 못했어요"), "후보 단계에서 막히면 답글을 못 받았다고 알린다");
+  // 첫 요청부터 막혀 하나도 없으면 까닭을 알리고, 그냥 댓글이 없으면 지금 문구
+  const send0 = chrome.tabs.sendMessage;
+  for (const [refused, re] of [[true, /요청을 받지 않아서.*잠시 뒤 다시/], [false, /댓글이 꺼진 영상인지/]]) {
+    chrome.tabs.sendMessage = async () => ({ ok: true, data: { doc: structuredClone(fixture.doc), comments: [] }, fallback: "x", refused });
+    await byId("btn-all").onclick();
+    assert.match(String(byId("status").textContent), re);
+  }
+  chrome.tabs.sendMessage = send0;
 }
 // 8) 툴바 아이콘 아래 창(팝업, ?mode=popup): 같은 패널 코드가 팝업 배치로 뜨고, '옆 패널로 열기'로 옮길 수 있다
 {

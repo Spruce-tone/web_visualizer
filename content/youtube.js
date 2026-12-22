@@ -120,7 +120,9 @@
     const doc = docMeta();
     const progress = (count, total, phase = "") => { if (run === runSeq) chrome.runtime.sendMessage({ type: "WV_PROGRESS", count, total, phase }).catch(() => {}); };
 
-    const html = await (await fetch(`/watch?v=${encodeURIComponent(doc.meta.videoId)}`, { credentials: "same-origin" })).text();
+    const watch = await fetch(`/watch?v=${encodeURIComponent(doc.meta.videoId)}`, { credentials: "same-origin" });
+    if (watch.status >= 400) throw Object.assign(new Error(`YouTube 응답 오류 ${watch.status}`), { status: watch.status });
+    const html = await watch.text();
     const { cfg, data } = WV.parseWatchHtml(html);
     if (!cfg.INNERTUBE_CONTEXT || !data) throw new Error("YouTube 설정을 읽지 못했어요.");
     const fresh = WV.parseWatchMeta(html);
@@ -416,8 +418,8 @@
       collectAll(msg.options).then(
         (data) => reply({ ok: true, data }),
         (e) => {
-          // 내부 API가 실패하면 화면에 보이는 댓글로 대체
-          try { reply({ ok: true, data: extract(), fallback: String(e.message || e) }); }
+          // 내부 API가 실패하면 화면에 보이는 댓글로 대체. refused: YouTube가 요청을 거절함(상태 번호가 있음) → 화면에도 댓글이 없으면 그 까닭을 알린다
+          try { reply({ ok: true, data: extract(), fallback: String(e.message || e), refused: !!e.status && !cancelled }); }
           catch { reply({ ok: false, error: String(e.message || e) }); }
         }
       );

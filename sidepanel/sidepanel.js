@@ -15,7 +15,7 @@ import { pileOns, SessionMemory } from "../lib/patterns.js";
 import { TONE_LABEL } from "../lib/tone.js";
 import { createGraph, TOPIC_COLORS, TAG_COLORS } from "./graph.js";
 import { getOpenMode, setOpenMode } from "../lib/open-mode.js";
-import { progressText } from "../lib/job-store.js";
+import { progressText, emptyText } from "../lib/job-store.js";
 import { fromWire } from "../lib/wire.js";
 
 const $ = (id) => document.getElementById(id);
@@ -290,7 +290,7 @@ async function run(type, extra) {
 async function analyzeHere(tab, res, useSemantic, mode) {
   if (!res?.ok) throw new Error(res?.error || NO_REPLY);
   const { doc, comments } = res.data;
-  if (!comments.length) throw new Error("댓글을 찾지 못했어요. 댓글이 꺼진 영상인지 확인하세요.");
+  if (!comments.length) throw new Error(emptyText(res));
   const A = await analyze({ doc, comments, useSemantic, mode }, (m) => setStatus(m, "busy"));
   await showAnalysis(tab, { doc, comments, A, fallback: res.fallback });
 }

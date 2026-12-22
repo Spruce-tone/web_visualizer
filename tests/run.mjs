@@ -1532,6 +1532,13 @@ const { mergeSameKeywordTopics, topicLinkRatio } = await import("../lib/communit
   core.onMessage({ type: "WV_JOB_START", tabId: 6, videoId: "B", job: "j2" });
   core.onMessage({ type: "WV_COLLECTED", job: "j2", reply: { ok: true, data: { doc: docA, comments: [] } } }, { tab: { id: 6 } });
   assert.match(core.onMessage({ type: "WV_JOB_GET", tabId: 6 }).error, /댓글을 찾지 못했어요/);
+  // 하나도 못 모은 까닭: 요청이 거절됐으면 그렇게 말하고, 댓글이 막힌 영상이면 지금 문구 그대로
+  for (const [extra, yes, no] of [[{ fallback: "YouTube 응답 오류 429", refused: true }, /요청을 받지 않아서.*잠시 뒤 다시/, /꺼진/], [{ fallback: "댓글이 꺼져 있거나 찾을 수 없어요.", refused: false }, /댓글이 꺼진 영상인지/, /요청을 받지/]]) {
+    core.onMessage({ type: "WV_JOB_START", tabId: 6, videoId: "B", job: "j2b" });
+    core.onMessage({ type: "WV_COLLECTED", job: "j2b", reply: { ok: true, data: { doc: docA, comments: [] }, ...extra } }, { tab: { id: 6 } });
+    const e = core.onMessage({ type: "WV_JOB_GET", tabId: 6 });
+    assert.equal(e.phase, "error"); assert.match(e.error, yes); assert.doesNotMatch(e.error, no);
+  }
   // 탭 닫힘·다른 영상 → 지움. 모두 지워지면 문서를 닫으라고 알린다
   core.onMessage({ type: "WV_JOB_URL", tabId: 5, videoId: "A" });
   assert.equal(core.onMessage({ type: "WV_JOB_GET", tabId: 5 }).phase, "done", "같은 영상이면 그대로");
@@ -1635,11 +1642,11 @@ function loadYouTube({ fetch, threads = [], sendMessage = async () => {}, connec
   const cont = (token) => ({ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token } } } });
   const watch = `<script>ytcfg.set({"INNERTUBE_API_KEY":"K","INNERTUBE_CONTEXT":{"client":{"clientVersion":"2.1"}}});</script><script>var ytInitialData = ${JSON.stringify({ a: { itemSectionRenderer: { contents: [cont("first")] } } })};</script>`;
   // 정렬마다 20개씩 10쪽. fail(token, 그 주소의 몇 번째 요청)이 상태 번호를 주면 그 상태로 거절한다
-  const collect = async (sort, { fail = () => 0, max = 1000, onCall = () => {} } = {}) => {
+  const collect = async (sort, { fail = () => 0, max = 1000, onCall = () => {}, watchPage = { text: async () => watch } } = {}) => {
     const calls = [], tries = {};
     const yt = loadYouTube({
       fetch: async (url, o) => {
-        if (!o?.body) return { text: async () => watch };
+        if (!o?.body) return watchPage;
         const token = JSON.parse(o.body).continuation;
         calls.push(token); tries[token] = (tries[token] || 0) + 1;
         onCall(token, yt);
@@ -1654,7 +1661,7 @@ function loadYouTube({ fetch, threads = [], sendMessage = async () => {}, connec
       },
     });
     const r = await yt.ask({ type: "WV_COLLECT_ALL", options: { max, sort } });
-    return { n: r.data.comments.length, col: r.data.doc.meta.collection, fallback: r.fallback, calls };
+    return { n: r.data.comments.length, col: r.data.doc.meta.collection, fallback: r.fallback, refused: r.refused, calls };
   };
   const from = (k, page, status = 429) => (token) => (token.startsWith(k) && Number(token.split(":")[1]) >= page ? status : 0);
   for (const [sort, k] of [["top", "top"], ["new", "new"]]) {
@@ -1688,6 +1695,17 @@ function loadYouTube({ fetch, threads = [], sendMessage = async () => {}, connec
   assert.equal(r.fallback, undefined); assert.equal(r.n, 200);
   r = await collect("top", { fail: from("top", 0) });
   assert.match(r.fallback, /429/); assert.equal(r.col.method, "dom");
+  // 첫 요청부터 거절되면 그렇다고 알린다(refused). 중지했거나 댓글이 막힌 영상이면 아니다
+  for (const sort of ["random", "mix", "top", "new"]) {
+    r = await collect(sort, { fail: () => 429 });
+    assert.equal(r.n, 0); assert.equal(r.refused, true, sort); assert.equal(r.calls.length, 4);
+  }
+  r = await collect("top", { watchPage: { ok: false, status: 429, text: async () => "<html>Too many requests</html>" } });
+  assert.equal(r.refused, true, "영상 페이지 요청이 거절됨"); assert.equal(r.calls.length, 0);
+  r = await collect("top", { fail: () => 429, onCall: (t, yt) => yt.ask({ type: "WV_CANCEL" }) });
+  assert.equal(r.n, 0); assert.equal(r.refused, false, "쉬는 동안 중지한 것은 거절이 아니다");
+  r = await collect("top", { watchPage: { ok: true, status: 200, text: async () => watch.replace("itemSectionRenderer", "messageRenderer") } });
+  assert.match(r.fallback, /꺼져/); assert.equal(r.refused, false, "댓글이 막힌 영상");
 }
 
 // 화면 댓글 수집에서 댓글 번호를 못 읽을 때의 예비 id: 작성자 이름과 본문이 들어가지 않고, 서로 다른 댓글은 구분된다
