@@ -1617,6 +1617,8 @@ function loadYouTube({ fetch, threads = [], sendMessage = async () => {}, connec
   assert.equal(maskMentions("@hong-gil.dong_1 맞아요"), "@(가림) 맞아요");
   assert.equal(maskMentions("동의 @홍길동 @user-ab12cd, 감사"), "동의 @(가림) @(가림), 감사");
   assert.equal(maskMentions("문의 a@b.com 5 @ 3"), "문의 a@b.com 5 @ 3");
+  assert.equal(maskMentions("고마워@hong thanks@hong 문의:me.x@mail.co.kr"), "고마워@(가림) thanks@(가림) 문의:me.x@mail.co.kr", "글자에 붙은 부름도 가린다");
+  assert.equal(maskMentions("@สวัสดี @नमस्ते ＠hong @hong.kim"), "@(가림) @(가림) @(가림) @(가림)", "결합 문자·전각 @");
 }
 
 // 의미 임베딩은 지도 배치에 쓰이므로 모델 지시문이 어조·주장을 묻지 않는다 (docs/objectivity.md)
