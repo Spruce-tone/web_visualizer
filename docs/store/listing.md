@@ -141,10 +141,7 @@ Analyze the public comments of a YouTube video page on the user's device and sho
 
 ## 8. 심사자에게 남길 말 (Test instructions, 선택)
 ```
-1. Open any YouTube video page (e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw) and click the toolbar icon. The side panel opens (the popup mode can be chosen in "아이콘을 누르면").
-2. Click "댓글 모아서 분석" (Collect and analyze). The first run downloads a public embedding model (~234 MB) from Hugging Face; later runs reuse the browser cache.
-3. The map, topic list and signal tabs appear. Nothing is stored or sent; closing the tab discards the analysis, and a window that is already open keeps its result in memory only until it is closed.
-No account or login is needed.
+Test (no login): 1. Open a YouTube video, e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw, and click the toolbar icon. 2. Click "댓글 모아서 분석" (Collect and analyze). The first run downloads a ~234 MB public model from Hugging Face. 3. The comment map appears. Comments are not stored on disk or sent. Closing the video tab deletes the analysis; an open extension window keeps its result in memory until closed. All JS and WebAssembly load from the package.
 ```
 
 ## 9. 버전
