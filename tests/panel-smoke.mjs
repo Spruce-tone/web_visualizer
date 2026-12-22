@@ -448,6 +448,21 @@ assert.equal(byId("video-changed").hidden, true, "새 영상을 분석하면 안
     assert.ok(Math.abs(center(p.state(), g) - put) < 1, `옮긴 주제의 자리: ${put} → ${center(p.state(), g)}`);
   }
 
+  // b-2) 세밀도를 12가지 넘게 쓰며 빠르게 바꿔도, 지금 고른 값이 캐시에서 먼저 지워져 화면이 멈추지 않는다
+  {
+    p = await openPanel("off-b2");
+    await p.attached;
+    const go = (v) => { byId("res-range").value = v; return byId("res-range").onchange(); };
+    const oldest = 50; // 분석 때 만든 값이 가장 오래된 값
+    for (const v of [oldest, 5, 10, 15, 20, 25, 30, 35, 40, 45, 55, 75]) await go(v);
+    const slow = go(60); // Worker가 계산하는 사이 다른 값으로 → 60은 정리 없이 캐시에 들어간다
+    await go(5);
+    await slow;
+    await go(oldest);
+    assert.equal(p.state().V.topicKey, oldest, "가장 오래된 값으로 돌아가도 그려진다");
+    assert.ok(p.state().V.topics.length > 0);
+  }
+
   // c) 계산 도중 닫힘: 앞 창이 기다리는 동안 새 창이 열리면 진행 중인 작업을 이어받아 끝난 결과를 그린다
   delay = 30;
   const first = byId("btn-all").onclick(); // 이 창은 곧 '닫힌다'(더는 보지 않음)

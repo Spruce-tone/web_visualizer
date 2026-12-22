@@ -450,8 +450,8 @@ function computeTopics() {
   const v = Number($("res-range").value) || 0;
   if (V?.topicKey === v) return V.topicPart;
   if (!topicCache.has(v)) topicCache.set(v, topicsAt({ n, graphEdges, short, texts: comments.map((c) => c.text) }, v));
+  const part = topicCache.get(v); // 지우기 전에 읽는다: 가장 오래된 값이 지금 고른 값일 수 있다
   if (topicCache.size > 12) topicCache.delete(topicCache.keys().next().value);
-  const part = topicCache.get(v);
   const { groups, keywords: kws, ov } = part;
   const ids = Int32Array.from(part.ids); // 아래에서 짧은 반응 번호를 채우므로 캐시는 그대로 둔다
   const K = groups.length;
