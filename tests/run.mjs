@@ -307,7 +307,7 @@ assert.ok(JSON.stringify(DEFAULT_WEIGHTS).match(/tone|어조|condemn|praise/i) =
 
 // 글자 수가 다른 짝: 글자 수 기준(짧은 반응 6자, 긴 문장 30자)을 두고도 판정과 점수가 같다. 5명이 같은 글을 쓴 묶음으로, 유사도는 고정해 글자 수만 본다
 {
-  const { VERDICT_PAIRS, expandVerdicts } = await import("../lib/signals.js");
+  const { VERDICT_PAIRS, expandPairs } = await import("../lib/signals.js");
   const five = (text, doc = null) => clusterSignals([[0, 1, 2, 3, 4]], Array.from({ length: 5 }, (_, i) => mk(text, `l${i}`)), [], { doc, sim: () => 0.7 })[0];
   const alike = (a, b, doc) => { const x = five(a, doc), y = five(b, doc); assert.deepEqual([y.state, y.score], [x.state, x.score], `"${a}" ↔ "${b}"`); return x; };
   // 검토 표의 짝과 앞뒤에 짧은 말이 붙은 짝
@@ -316,7 +316,7 @@ assert.ok(JSON.stringify(DEFAULT_WEIGHTS).match(/tone|어조|condemn|praise/i) =
   assert.equal(alike("배경 음악 굿", "배경 음악 별로").state, "scored"); // 흔한 말이 셋 중 하나뿐: 양쪽 다 점수
   // 모든 짝의 모든 활용형: 짧은 글부터 30자 근처까지
   const pad = "출연자가설명한요리순서를다시확인하고적어둔내용입니다";
-  for (const [a, b] of expandVerdicts(VERDICT_PAIRS)) a.forEach((w, k) => {
+  for (const [a, b] of expandPairs(VERDICT_PAIRS)) a.forEach((w, k) => {
     for (const f of [(x) => `편집 ${x}`, (x) => `노래 정말 ${x} ㅋ`, (x) => `mv ${x}`, (x) => `the song is ${x}`, ...[23, 24, 25, 26].map((n) => (x) => `${pad.slice(0, n)} 자막 ${x}`)]) alike(f(w), f(b[k]));
   });
   // 영상 제목 인용도 표현의 글자 수를 본다
@@ -328,16 +328,17 @@ assert.ok(JSON.stringify(DEFAULT_WEIGHTS).match(/tone|어조|condemn|praise/i) =
 
 // 평가 낱말 목록은 짝으로만: 한쪽만 더하거나 활용 꼴 수가 다르면 여기서 실패한다
 {
-  const { VERDICT_PAIRS, GREETING, expandVerdicts, isCommonReaction } = await import("../lib/signals.js");
-  const check = (pairs) => {
+  const { VERDICT_PAIRS, ACTION_PAIRS, NEUTRAL, expandPairs, isCommonReaction } = await import("../lib/signals.js");
+  const slots = { noun: 1, adj: 4, en: 1, verb: 4, ask: 3, word: 1 };
+  const check = (pairs, others = []) => {
     for (const [kind, list] of Object.entries(pairs)) for (const p of list.split(/\s+/).filter(Boolean)) {
       const sides = p.split("/");
       assert.ok(sides.length === 2 && sides.every(Boolean), `짝이 없음: ${p}`);
-      for (const s of sides) assert.ok(s.split(",").length === (kind === "adj" ? 4 : 1) && s.split(",").every(Boolean), `꼴이 모자람: ${p}`);
+      for (const s of sides) assert.ok(s.split(",").length === slots[kind] && s.split(",").every(Boolean), `꼴이 모자람: ${p}`);
     }
-    const all = expandVerdicts(pairs), praise = new Set(all.flatMap((x) => x[0])), blame = new Set(all.flatMap((x) => x[1]));
-    for (const w of praise) assert.ok(!blame.has(w), `칭찬과 비난 양쪽에 있음: ${w}`);
-    for (const w of GREETING) assert.ok(!praise.has(w) && !blame.has(w), `인사 목록에도 있음: ${w}`);
+    const all = expandPairs(pairs), praise = new Set(all.flatMap((x) => x[0])), blame = new Set(all.flatMap((x) => x[1]));
+    for (const w of praise) assert.ok(!blame.has(w), `양쪽에 다 있음: ${w}`);
+    for (const w of [...NEUTRAL, ...others]) assert.ok(!praise.has(w) && !blame.has(w), `다른 목록에도 있음: ${w}`);
     return all;
   };
   for (const [a, b] of check(VERDICT_PAIRS)) {
@@ -345,12 +346,39 @@ assert.ok(JSON.stringify(DEFAULT_WEIGHTS).match(/tone|어조|condemn|praise/i) =
     a.forEach((w, k) => { for (const t of [(x) => `${x} ${x}`, (x) => `영상 정말 ${x}`, (x) => `this is not ${x}`, (x) => `출연자 요리 ${x}`]) assert.equal(isCommonReaction([{ text: t(w) }]), isCommonReaction([{ text: t(b[k]) }]), `${t(w)} ↔ ${t(b[k])}`); });
     assert.ok([...a, ...b].every((w) => isCommonReaction([{ text: w }])));
   }
-  for (const bad of [{ noun: "최고/최악 꿀잼" }, { noun: "꿀잼/" }, { en: "good/bad fun" }, { adj: "좋아,좋,좋습,좋았/싫어,싫,싫습" }, { noun: "최고/최악 최악/최고" }, { noun: "감사/실망" }]) assert.throws(() => check(bad), { name: "AssertionError" }, JSON.stringify(bad));
+  for (const bad of [{ noun: "최고/최악 꿀잼" }, { noun: "꿀잼/" }, { en: "good/bad fun" }, { adj: "좋아,좋,좋습,좋았/싫어,싫,싫습" }, { noun: "최고/최악 최악/최고" }, { noun: "영상/실망" },
+    { word: "화이팅" }, { word: "구독누르고/" }, { ask: "계속하,계속해,계속합/그만하,그만해" }, { word: "화이팅/그만하세요 그만하세요/힘내세요" }]) assert.throws(() => check(bad), { name: "AssertionError" }, JSON.stringify(bad));
+  // 요구·행동도 짝으로만. 짝 없이 두는 말은 여기 적힌 것뿐이다: 더하려면 반대쪽이 정말 없는지 보고 이 줄도 함께 고친다
+  assert.deepEqual([...NEUTRAL].sort(), "갑니다 가요 항상 오늘도 영상 올려주셔서 건강하세요 행복하세요 first video this you so much".split(" ").sort());
+  const actions = check(ACTION_PAIRS, expandPairs(VERDICT_PAIRS).flat(2));
+  // 모든 짝의 모든 활용형에 앞뒤 짧은 말을 붙여, 묶음 점수·되풀이 점수·겹치는 댓글 항목이 갈리지 않는지 본다 (유사도는 고정)
+  const cluster = (text, n) => { const r = clusterSignals([[...Array(n).keys()]], Array.from({ length: n }, (_, i) => mk(text, `w${i}`)), [], { sim: () => 0.7 })[0]; return [r.state, r.score]; };
+  const repeated = (text) => authorSignals(authorFeatures([1, 2, 3].map(() => mk(text, "me")), [0, 0, 0], [[0, 1, 2]]))[0].score;
+  const overlap = (text) => authorFeatures([mk(text, "me"), mk(text, "o1"), mk(text, "o2")], [0, 0, 0], [[0, 1, 2]])[0].crossMatch;
+  const pad = "출연자가설명한요리순서를다시확인하고적어둔내용입니다";
+  const frames = [(x) => x, (x) => `${x} ${x}`, (x) => `${x} 갑니다`, (x) => `영상 ${x} 갑니다`, (x) => `편집 ${x}`, (x) => `편집 ${x} 갑니다`, (x) => `오늘 편집 정말 ${x} ㅋㅋ`, (x) => `배경 음악 자막 ${x} 갑니다`, (x) => `${pad.slice(0, 24)} ${x}`,
+    (x) => `mv ${x}`, (x) => `${x} this video`, (x) => `${x} this editing video`];
+  const agree = (a, b, sizes = [5]) => {
+    for (const n of sizes) assert.deepEqual(cluster(b, n), cluster(a, n), `묶음 ${n}명 "${a}" ↔ "${b}"`);
+    assert.equal(repeated(b), repeated(a), `되풀이 "${a}" ↔ "${b}"`); assert.equal(overlap(b), overlap(a), `겹침 "${a}" ↔ "${b}"`);
+  };
+  for (const [a, b] of actions) {
+    assert.equal(a.length, b.length);
+    a.forEach((w, k) => { for (const f of frames) agree(f(w), f(b[k]), k ? [5] : [3, 5, 9]); });
+    for (const w of [...a, ...b]) assert.equal(cluster(`영상 ${w}`, 5)[0], "natural", w);
+  }
+  // 실제로 쓰는 띄어쓰기로 적은 짝 (재검토 표와 소유자 결정의 예)
+  for (const [a, b] of [["구독 누르고 갑니다", "구독 취소하고 갑니다"], ["구독하고 갑니다", "구독 취소하고 갑니다"], ["구독 박고 갑니다", "구독취소하고 갑니다"], ["구독합니다", "구독 취소합니다"], ["구독 눌렀어요", "구독 끊었어요"], ["계속해 주세요", "그만하세요"], ["계속해 주세요", "그만해 주세요"],
+    ["화이팅 화이팅", "그만하세요 그만하세요"], ["힘내세요", "반성하세요"], ["힘내세요 힘내세요", "반성하세요 반성하세요"], ["잘 보고 갑니다", "괜히 보고 갑니다"], ["잘 봤습니다", "괜히 봤습니다"], ["수고하셨습니다", "헛수고하셨습니다"], ["기다렸어요", "지겨웠어요"], ["감사합니다", "유감입니다"], ["축하드려요", "유감이에요"],
+    ["좋아요 누르고 갑니다", "싫어요 누르고 갑니다"], ["좋아요 누르고 갑니다", "좋아요 안 누르고 갑니다"], ["구독 누르고 갑니다", "구독 안 누르고 갑니다"], ["보고 갑니다", "안 보고 갑니다"], ["봤습니다", "안 봤습니다"], ["thanks for", "shame on"], ["thank you", "shame on you"], ["thank you so much", "shame on you so much"], ["keep it up", "stop it"], ["please keep it up", "please stop it"], ["congratulations", "shame"]])
+    for (const f of frames) { agree(f(a), f(b), [3, 5, 9]); assert.equal(cluster(`영상 ${a}`, 5)[0], "natural", a); }
+  // 구체적인 말이 절반을 넘으면 어느 쪽이든 그대로 점수를 받는다
+  for (const w of ["계속해 주세요", "그만하세요"]) assert.equal(cluster(`출연자 요리 순서 설명 ${w}`, 5)[0], "scored", w);
 }
 
 // [기준 5] 자연스러운 반복은 점수를 내지 않는다
 const greet = signalsFor([mk("영상 잘 보고 갑니다 감사합니다", "g1"), mk("영상 잘 보고 갑니다 감사합니다!", "g2"), mk("오늘도 영상 잘 보고 갑니다 감사합니다", "g3"), mk("전혀 다른 긴 이야기를 여기에 적어 봅니다 주제도 다르고요", "g4")]).sig[0];
-assert.equal(greet.state, "natural", "흔한 인사·응원");
+assert.equal(greet.state, "natural", "흔한 인사");
 const quote = signalsFor([mk("내일은 해가 뜬다 우리 모두 힘내자", "q1"), mk("내일은 해가 뜬다 우리 모두 힘내자!!", "q2"), mk("내일은 해가 뜬다 우리 모두 힘내자 ㅠㅠ", "q3")], { title: "신곡 발표", text: "가사: 내일은 해가 뜬다 우리 모두 힘내자" }).sig[0];
 assert.equal(quote.state, "natural", "영상 설명(가사) 인용");
 const stamp = signalsFor([mk("3:12 여기 진짜 웃김", "s1"), mk("3:12 여기 진짜 웃김ㅋㅋ", "s2"), mk("3:12 여기 진짜 웃김 ㅋ", "s3")]).sig[0];
