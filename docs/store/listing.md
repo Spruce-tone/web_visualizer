@@ -58,7 +58,7 @@ Web Visualizer는 YouTube 영상의 댓글을 모아 기기 안에서 분석하�
 점수는 문구 겹침, 작성자 수, 시간 몰림 같은 행동·구조만으로 계산하고, 무슨 주장인지·누구를 향했는지는 보지 않습니다. 흔한 인사나 짧은 반응 같은 자연스러운 반복은 먼저 거르고, 근거가 부족하면 '판단 보류'로 둡니다. 결과는 "조작이다"라는 판정이 아니라 사람이 살펴볼 순서입니다. 작성자 이름은 기본으로 가립니다.
 
 ■ 개인정보
-• 댓글과 분석 결과는 기기 밖으로 보내지 않고, 저장하지 않습니다. 탭을 닫으면 사라집니다.
+• 댓글과 분석 결과는 기기 밖으로 보내지 않고, 디스크에 저장하지 않습니다. 메모리에만 두고, 영상 탭을 닫거나 다른 영상으로 가면 지웁니다. 열려 있는 확장 창은 보여 주던 결과와 작성자 이름을 창을 닫을 때까지 메모리에 둡니다.
 • 의미 분석 모델(공개 모델)은 처음 한 번 Hugging Face에서 내려받아 브라우저에 캐시합니다.
 • GPU(WebGPU)가 있으면 GPU로, 없으면 CPU로 계산합니다.
 
@@ -84,7 +84,7 @@ Web Visualizer collects the comments of a YouTube video, analyzes them on your d
 Scores use behavior and structure only (shared wording, number of authors, timing), never what a comment claims or whom it is about. Natural repetition such as greetings and short reactions is filtered first, and thin evidence is left as "not enough evidence". Results are an order for a person to look at, not a verdict of manipulation. Author names are masked by default.
 
 ■ Privacy
-• Comments and results never leave your device and are not stored. They are gone when you close the tab.
+• Comments and results never leave your device and are not stored on disk. They live in memory only and are deleted when you close the video tab or it moves to another video. An open extension window keeps the result it is showing, and author names, in memory until you close that window.
 • The semantic model (a public model) is downloaded once from Hugging Face and cached by the browser.
 • Runs on your GPU (WebGPU) when available, otherwise on the CPU.
 

@@ -7,7 +7,7 @@ It surfaces **behavioral signals** such as near-identical wording from many acco
 
 ![Topic map and comment list (synthetic sample data)](docs/store/screenshots/1-map.png)
 
-- **Nothing is stored**: comments and results live in memory only. They are gone when you close the video tab or the tab moves to another video or site.
+- **Nothing is stored on disk**: comments and results live in memory only. They are deleted when you close the video tab or the tab moves to another video or site. An open extension window keeps the result it is showing, and author names, in memory until you close that window.
 - **Nothing leaves your device**: all computation runs in the browser (GPU or CPU). Only public model files are downloaded, once.
 - **No verdicts**: scores are an order for a person to look at, computed from behavior and structure only. With too little evidence, it holds off.
 - Supported now: YouTube video pages. The interface is in Korean.
@@ -32,7 +32,7 @@ To update: download the zip again, overwrite the same folder, then press ↻ on 
 
 ### Side panel or toolbar popup
 - Under **아이콘을 누르면 (When the icon is clicked)**, choose the side panel or the popup below the icon. The browser remembers the choice.
-- The popup closes when you click the page, but **the analysis keeps running to the end**; reopen it and the map, your tags and thresholds are back.
+- The popup closes when you click the page, but **the analysis keeps running to the end**; reopen it and the map, your tags and thresholds are back (for the 4 most recently viewed video tabs).
 - **옆 패널로 열기 (Open in side panel)** moves the same result to the side panel. **크게 보기 (Wide view)** opens a full tab with the map and list side by side.
 
 ![Side panel and popup](docs/store/screenshots/3-panel-popup.png)
@@ -68,7 +68,7 @@ To update: download the zip again, overwrite the same folder, then press ↻ on 
 - Full criteria (Korean): [docs/objectivity.md](docs/objectivity.md) · scoring: [docs/signals.md](docs/signals.md) · validation: [docs/validation.md](docs/validation.md)
 
 ## Privacy
-[Privacy policy](docs/privacy.md#english). In short: nothing stored, nothing sent to a server (the only hosts contacted are YouTube and Hugging Face for model files), only model files stay in the browser cache, author names masked by default.
+[Privacy policy](docs/privacy.md#english). In short: nothing stored on disk, nothing sent to a server (the only hosts contacted are YouTube and Hugging Face for model files), only model files stay in the browser cache, author names masked by default.
 
 ## How it works
 

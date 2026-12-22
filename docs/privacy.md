@@ -1,6 +1,6 @@
 # 개인정보처리방침 / Privacy Policy — Web Visualizer
 
-시행일 / Effective date: 2026-12-02 · 적용 버전 / Applies to: 0.12.1 이상 / and later
+시행일 / Effective date: 2026-12-22 · 적용 버전 / Applies to: 0.12.1 이상 / and later
 
 [한국어](#한국어) · [English](#english)
 
@@ -20,10 +20,12 @@ Web Visualizer(이하 "확장")는 YouTube 영상의 댓글을 사용자의 기�
 ### 2. 쓰는 목적
 읽은 정보는 그 자리에서 댓글을 주제별로 묶고, 지도로 그리고, 문구가 거의 같은 댓글 같은 행동 신호를 계산해 화면에 보여 주는 데만 씁니다. 광고, 프로필 만들기, 판매, 신용 평가에 쓰지 않습니다.
 
-### 3. 저장하지 않습니다
-- 분석 결과는 브라우저 메모리에만 있습니다(확장 화면과, 창을 닫아도 분석이 이어지도록 하는 화면 없는 분석 문서).
-- 영상 탭을 닫거나, 그 탭이 다른 영상·다른 사이트로 가거나, 브라우저를 닫으면 사라집니다.
-- 확장은 `storage` 권한과 IndexedDB를 쓰지 않습니다. 댓글을 디스크에 저장하지 않습니다.
+### 3. 디스크에 저장하지 않습니다
+- 댓글, 작성자 이름, 분석 결과를 디스크에 저장하지 않습니다. 확장은 `storage` 권한과 IndexedDB를 쓰지 않습니다.
+- 이 정보는 브라우저 메모리의 두 곳에만 있고, 사라지는 때가 서로 다릅니다.
+  1. **화면 없는 분석 문서**(창을 닫아도 분석이 이어지게 하는 곳): 영상 탭을 닫거나 그 탭이 다른 영상·다른 사이트로 가면 그 탭의 결과를 지웁니다. 끝난 결과는 최근에 본 영상 탭 4개까지만 둡니다.
+  2. **열려 있는 확장 창**(옆 패널, 아이콘 아래 창, '크게 보기' 탭): 영상 탭을 닫거나 다른 영상으로 가도, 보여 주던 결과를 그 창을 닫거나 새로 분석할 때까지 그대로 둡니다. 여러 영상에 함께 나타난 작성자를 보여 주려고, 그 창에서 연 영상마다 제목, 채널 이름, 작성자 이름·식별자와 댓글 수도 창을 닫을 때까지 둡니다.
+- 브라우저를 닫으면 모두 사라집니다.
 - 예외: 사용자가 직접 '분석 결과를 JSON 파일로 내려받기'를 누르면 그 파일이 사용자의 컴퓨터에 저장됩니다.
 - '아이콘을 누르면'(옆 패널 / 아이콘 아래 창) 선택은 브라우저가 확장 설정으로 기억합니다. 개인 정보가 아닙니다.
 
@@ -69,10 +71,12 @@ This is public information that anyone can see on that video page. The extension
 ### 2. Purpose
 The information is used only to group comments by topic, draw them as a map, and compute behavioral signals such as near-identical wording across accounts, and to show these on screen. It is not used for advertising, profiling, sale, or credit decisions.
 
-### 3. No storage
-- Analysis results live only in browser memory (the extension's pages, and a page-less offscreen document that lets analysis finish after the popup closes).
-- They are discarded when the video tab is closed, when that tab moves to another video or another site, or when the browser closes.
-- The extension does not use the `storage` permission or IndexedDB, and does not write comments to disk.
+### 3. Nothing is stored on disk
+- Comments, author names, and analysis results are not written to disk. The extension does not use the `storage` permission or IndexedDB.
+- They exist only in browser memory, in two places that are cleared at different times:
+  1. **The page-less analysis document** (it lets analysis finish after a window closes): a tab's result is deleted when that video tab is closed or moves to another video or another site. Finished results are kept for at most the 4 most recently viewed video tabs.
+  2. **An open extension window** (side panel, popup, or "Wide view" tab): it keeps the result it is showing until you close that window or run a new analysis in it, even if the video tab is closed or moves to another video. To show authors who appear across several videos, it also keeps, until you close it, the title, channel name, author names/identifiers, and comment counts of each video opened in that window.
+- Everything is gone when the browser closes.
 - Exception: if the user clicks "Download analysis as JSON", that file is saved to the user's computer.
 - The "When the icon is clicked" choice (side panel / popup) is kept by the browser as an extension setting. It is not personal data.
 
