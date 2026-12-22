@@ -26,7 +26,6 @@
 - 뒤에 있는 탭은 화면 갱신(rAF)이 초당 2번이라 지도가 자리를 못 잡는다. 스크린샷은 앞 탭(headless)에서 찍는다(`scripts/store-shots/`).
 - 시험 창은 최소화하거나 headless로 띄운다. 사용자 화면에 뜨지 않게 하려는 것이다.
 - 겹침 기준과 지도 상수는 검증 세트 30개 영상으로 정했다(`docs/validation.md`). 바꾸려면 같은 세트로 다시 잰다.
-- `docs/handoff/`의 `GUIDELINES.md`와 `FIRST_PROMPT.md`는 v0.8.0 때의 기록이다. 지금 지침으로 쓰지 않는다. `SOUL.md`는 같은 때의 오케스트레이터 소개 글이다.
 - YouTube 전체 수집: `content/youtube.js` `collectAll` (watch HTML의 ytcfg/ytInitialData → youtubei/v1/next continuation). 응답 파서는 `content/parse.js` `parseInnertubeComments` (테스트 있음)
 
 ## 객관성 (가장 우선하는 규칙)
