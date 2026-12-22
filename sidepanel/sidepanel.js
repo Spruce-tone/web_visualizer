@@ -1151,7 +1151,8 @@ function applySnapshot(snap, msg) {
 function refreshWeightsOption() {
   const opt = $("weights").querySelector('option[value="calibrated"]');
   opt.disabled = !calibrated;
-  opt.textContent = calibrated ? `공개 데이터 보정 (${calibrated.version})` : "공개 데이터 보정 (미설치)";
+  if (calibrated) opt.textContent = `공개 데이터 보정 (${calibrated.version})`;
+  $("weights-field").hidden = !calibrated; // 보정 파일이 없으면 고를 것이 없다
 }
 async function initWeights() {
   calibrated = await loadCalibrated();

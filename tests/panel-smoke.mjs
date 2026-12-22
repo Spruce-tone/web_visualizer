@@ -96,6 +96,9 @@ const panelMod = await import("../sidepanel/sidepanel.js");
 assert.ok(api, "패널 스크립트가 끝까지 실행됨");
 await api.ready; // 모델·가중치 초기화가 끝날 때까지 (실제 시간에 기대지 않음)
 
+// 보정 파일(calibration/weights.json)이 없으면 고를 것이 없는 '점수 기준' 칸을 숨긴다
+assert.equal(byId("weights-field").hidden, true);
+
 // 0) 아이콘을 누르면: 고르면 브라우저 설정 두 가지를 함께 바꾼다
 assert.equal(byId("open-mode").value, "panel");
 byId("open-mode").value = "popup";
