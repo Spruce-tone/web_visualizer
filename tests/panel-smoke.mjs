@@ -453,6 +453,34 @@ assert.equal(byId("video-changed").hidden, true, "새 영상을 분석하면 안
   p = await openPanel("off-e");
   await p.attached;
   assert.equal(p.state().S, null, "탭을 닫으면 결과가 사라진다");
+
+  // e) 시작 실패(스크립트 넣기 실패, 페이지가 거절)와 수집 중 새로고침: 작업이 실패로 끝나고, 창을 다시 열어도 잠기지 않는다
+  const okSend = chrome.tabs.sendMessage, okInject = chrome.scripting.executeScript;
+  const locked = () => byId("btn-cancel").hidden === false;
+  chrome.tabs.sendMessage = async () => { throw new Error("Receiving end does not exist."); };
+  chrome.scripting.executeScript = async () => { throw new Error("Frame with ID 0 is showing error page"); };
+  await byId("btn-all").onclick();
+  assert.match(String(byId("status").textContent), /제대로 열리지 않았어요/);
+  assert.equal(core.store.get(1).phase, "error", "스크립트를 못 넣으면 작업을 실패로 끝낸다");
+  assert.match(core.store.get(1).error, /제대로 열리지 않았어요/);
+  chrome.scripting.executeScript = okInject;
+  chrome.tabs.sendMessage = async () => ({ ok: false, error: "YouTube 영상 페이지(/watch)에서 실행하세요." });
+  await byId("btn-all").onclick();
+  assert.equal(core.store.get(1).phase, "error", "페이지가 거절해도 실패로 끝낸다");
+  p = await openPanel("off-f");
+  await p.attached;
+  assert.equal(locked(), false, "다시 연 창의 조작부는 잠기지 않는다");
+  assert.match(String(byId("status").textContent), /watch/, "실패한 까닭을 보여 준다");
+  let drop = null;
+  chrome.tabs.sendMessage = async (id, msg) => { core.onConnect({ name: `wv-collect:${msg.deliver}`, sender: { tab: { id } }, onDisconnect: { addListener: (f) => (drop = f) } }); return { ok: true, started: true }; };
+  const going = byId("btn-all").onclick();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(locked(), true);
+  drop();
+  await going;
+  assert.match(String(byId("status").textContent), /새로고침/, "수집 중 새로고침하면 까닭을 알린다");
+  assert.equal(locked(), false, "조작부가 풀린다");
+  chrome.tabs.sendMessage = okSend;
 }
 
 console.log("panel smoke passed");

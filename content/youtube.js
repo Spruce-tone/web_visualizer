@@ -390,7 +390,9 @@
     } else if (msg.type === "WV_EXTRACT" || msg.type === "WV_COLLECT_ALL") {
       // deliver(작업 번호)가 있으면 바로 '시작함'만 답하고, 다 모은 응답은 확장 쪽(offscreen 분석 문서)으로 따로 보낸다.
       // 그래야 요청한 팝업이 중간에 닫혀도 결과가 분석으로 이어진다.
-      const reply = msg.deliver ? (r) => chrome.runtime.sendMessage({ type: "WV_COLLECTED", job: msg.deliver, reply: r }).catch(() => {}) : sendResponse;
+      // 모으는 동안 통로를 열어 둔다: 새로고침 등으로 이 페이지가 사라지면 통로가 끊겨 offscreen이 작업을 실패로 끝낸다. 응답이 전해진 뒤에 닫는다.
+      const port = msg.deliver ? chrome.runtime.connect({ name: `wv-collect:${msg.deliver}` }) : null;
+      const reply = msg.deliver ? (r) => chrome.runtime.sendMessage({ type: "WV_COLLECTED", job: msg.deliver, reply: r }).catch(() => {}).finally(() => port.disconnect()) : sendResponse;
       if (msg.deliver) sendResponse({ ok: true, started: true });
       if (msg.type === "WV_EXTRACT") {
         try { reply({ ok: true, data: extract() }); }

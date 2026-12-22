@@ -24,3 +24,4 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (out !== undefined) sendResponse(out);
   return false;
 });
+chrome.runtime.onConnect.addListener(core.onConnect); // 모으는 중인 페이지가 사라졌는지

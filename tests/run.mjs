@@ -1391,6 +1391,72 @@ const { mergeSameKeywordTopics, topicLinkRatio } = await import("../lib/communit
   assert.equal(core.onMessage({ type: "모름" }), undefined, "모르는 메시지에는 답하지 않는다(다른 곳이 답하게)");
 }
 
+// 수집 중 페이지가 사라짐(새로고침 등): content script가 연 통로(port)가 끊기면 모으던 작업만 실패로 끝낸다. 분석 중이거나 끝난 결과는 남는다
+{
+  const { createOffscreenCore } = await import("../lib/offscreen-core.js");
+  const sent = [];
+  let finish = null;
+  const core = createOffscreenCore({ broadcast: (m) => sent.push(m), handler: (msg, post) => { finish = () => post({ type: "done", run: msg.run, result: {} }); } });
+  const port = (job, tabId) => { const p = { name: `wv-collect:${job}`, sender: { tab: { id: tabId } }, onDisconnect: { addListener: (f) => (p.close = f) } }; core.onConnect(p); return p; };
+  const phase = (tabId) => core.onMessage({ type: "WV_JOB_GET", tabId }).phase;
+  const reply = { ok: true, data: { doc: { id: "youtube:A" }, comments: [{ id: "1", text: "가" }] } };
+  core.onMessage({ type: "WV_JOB_START", tabId: 1, videoId: "A", job: "a1" });
+  const p1 = port("a1", 1);
+  core.onMessage({ type: "WV_JOB_URL", tabId: 1, videoId: "A" }); // 영상 안의 이동(챕터 등)도 같은 알림이 온다 → 이것만으로는 끝내지 않는다
+  assert.equal(phase(1), "collecting", "페이지가 살아 있으면 계속 모은다");
+  p1.close();
+  assert.equal(phase(1), "error", "모으는 중에 새로고침하면 실패로 끝난다");
+  assert.match(sent.at(-1).error, /새로고침/); assert.equal(sent.at(-1).phase, "error", "기다리는 창에도 알린다");
+  // 새로 시작한 작업은 앞 작업의 통로가 늦게 끊겨도 그대로
+  core.onMessage({ type: "WV_JOB_START", tabId: 1, videoId: "A", job: "a2" });
+  const p2 = port("a2", 1);
+  p1.close();
+  assert.equal(phase(1), "collecting", "옛 작업의 통로는 새 작업을 끝내지 않는다");
+  core.onMessage({ type: "WV_COLLECTED", job: "a2", reply }, { tab: { id: 1 } });
+  await Promise.resolve(); await Promise.resolve();
+  p2.close();
+  assert.equal(phase(1), "analyzing", "분석 중이면 새로고침해도 이어진다");
+  finish(); await core.idle();
+  p2.close();
+  assert.equal(phase(1), "done", "끝난 결과도 남는다");
+  // 시작 실패 알림(패널): 모으는 중인 그 작업만
+  assert.deepEqual(core.onMessage({ type: "WV_JOB_FAIL", tabId: 1, job: "a2", error: "x" }), { ok: false });
+  assert.equal(phase(1), "done", "끝난 결과는 실패 알림으로 바뀌지 않는다");
+  core.onMessage({ type: "WV_JOB_START", tabId: 1, videoId: "A", job: "a3" });
+  core.onMessage({ type: "WV_JOB_FAIL", tabId: 1, job: "a3", error: "스크립트를 넣지 못함" });
+  assert.equal(core.onMessage({ type: "WV_JOB_GET", tabId: 1 }).error, "스크립트를 넣지 못함");
+}
+
+// YouTube 어댑터(content/youtube.js)를 가짜 페이지에 불러온다. fetch와 확장 메시지만 바꿔 끼운다
+function loadYouTube({ fetch, sendMessage = async () => {}, connect = () => ({ disconnect() {} }) }) {
+  let listener = null;
+  const c = { btoa, atob, URL, Date, setTimeout: (f) => setTimeout(f, 0), fetch, history: {}, CustomEvent: class {},
+    location: { href: "https://www.youtube.com/watch?v=VID", origin: "https://www.youtube.com", hash: "" },
+    document: { title: "영상", querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} },
+    addEventListener() {},
+    chrome: { runtime: { onMessage: { addListener: (f) => (listener = f), removeListener() {} }, sendMessage, connect } } };
+  c.globalThis = c; c.window = c;
+  vm.createContext(c);
+  for (const f of ["parse", "youtube"]) vm.runInContext(fs.readFileSync(new URL(`../content/${f}.js`, import.meta.url), "utf8"), c);
+  return { ask: (msg) => new Promise((r) => listener(msg, {}, r)) };
+}
+
+// 수집 응답을 따로 보낼 때(deliver): 시작을 답하기 전에 통로를 열고, 응답이 전해진 뒤에 닫는다(먼저 닫으면 '새로고침'으로 잘못 본다)
+{
+  const log = [];
+  let delivered = null;
+  const done = new Promise((r) => (delivered = r));
+  const yt = loadYouTube({
+    fetch: async () => { throw new Error("안 씀"); },
+    connect: ({ name }) => { log.push(`open ${name}`); return { disconnect() { log.push("close"); delivered(); } }; },
+    sendMessage: async (m) => { await null; log.push(m.type); },
+  });
+  const r = await yt.ask({ type: "WV_EXTRACT", deliver: "j9" });
+  assert.equal(r.started, true); assert.equal(log[0], "open wv-collect:j9");
+  await done;
+  assert.deepEqual(log, ["open wv-collect:j9", "WV_COLLECTED", "close"]);
+}
+
 // 서비스 워커(background.js): 탭이 닫히거나 YouTube 밖으로 나가면 offscreen에 지우라고 알린다. offscreen 문서 만들기
 {
   const L = {}, sent = [], created = [];

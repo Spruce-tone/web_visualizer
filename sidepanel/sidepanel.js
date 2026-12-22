@@ -251,6 +251,7 @@ async function retopic() {
 const NO_REPLY = "페이지에서 응답이 없어요. 영상을 새로고침한 뒤 다시 시도하세요.";
 async function run(type, extra) {
   setBusy(true);
+  let starting = null; // offscreen에 알렸지만 페이지가 아직 받지 않은 작업
   try {
     const tab = await targetTab();
     setStatus(type === "WV_COLLECT_ALL" ? "댓글 모으기 시작" : "화면의 댓글 읽는 중", "busy");
@@ -261,20 +262,29 @@ async function run(type, extra) {
       const job = `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
       const waiting = waitJob(tab.id, job);
       await chrome.runtime.sendMessage({ type: "WV_JOB_START", tabId: tab.id, videoId: videoIdOf(tab), job, useSemantic, mode });
+      starting = { tabId: tab.id, job };
       const res = await send(type, { ...extra, deliver: job });
-      if (!res?.ok) { stopWaiting(job); throw new Error(res?.error || NO_REPLY); }
+      if (!res?.ok) throw new Error(res?.error || NO_REPLY);
       if (res.started) {
+        starting = null;
         const out = await waiting;
         if (out.phase !== "done") throw new Error(out.error || "분석하지 못했어요");
         await showAnalysis(tab, decodeResult(out.result), { job });
         return;
       }
-      stopWaiting(job); // deliver를 모르는 content script가 바로 결과를 줌 → 아래에서 직접 분석
+      // deliver를 모르는 content script가 바로 결과를 줌 → 아래에서 직접 분석. offscreen의 작업은 오지 않을 응답을 기다리지 않게 지운다
+      starting = null;
+      stopWaiting(job);
+      await chrome.runtime.sendMessage({ type: "WV_JOB_DROP", tabId: tab.id }).catch(() => {});
       return await analyzeHere(tab, res, useSemantic, mode);
     }
     // 2) offscreen을 못 쓰면 예전처럼 이 창에서 (Worker → 안 되면 이 창의 스레드)
     await analyzeHere(tab, await send(type, extra), useSemantic, mode);
   } catch (e) {
+    if (starting) { // 스크립트를 못 넣었거나 페이지가 거절함 → 작업을 실패로 끝낸다(안 그러면 다시 연 창이 끝없이 기다린다)
+      stopWaiting(starting.job);
+      await chrome.runtime.sendMessage({ type: "WV_JOB_FAIL", ...starting, error: e.message }).catch(() => {});
+    }
     setStatus(e.message, "error");
   } finally {
     setBusy(false);
