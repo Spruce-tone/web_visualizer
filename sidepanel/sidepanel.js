@@ -1119,7 +1119,8 @@ function uiState() {
   return {
     tagDefs, res: $("res-range").value, thLex: $("th-lex").value,
     tags: savedTags,
-    pos: L ? { x: Array.from(L.x), y: Array.from(L.y), pin: Array.from(L.pin) } : null,
+    // held(키워드로 옮긴 주제의 자리)는 groups(점별 주제)가 그대로일 때만 이어받는다 (lib/layout.js)
+    pos: L ? { x: Array.from(L.x), y: Array.from(L.y), pin: Array.from(L.pin), groups: Array.from(L.groups), held: [...L.held] } : null,
   };
 }
 function snapshot() {

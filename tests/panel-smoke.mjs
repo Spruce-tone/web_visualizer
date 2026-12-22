@@ -433,6 +433,21 @@ assert.equal(byId("video-changed").hidden, true, "새 영상을 분석하면 안
   assert.equal(Number(byId("res-range").value), 75, "세밀도도 그대로");
   assert.match(String(byId("status").textContent), /다시 열었어요/);
 
+  // b-1) 키워드로 옮긴 주제: 다시 열거나 크게 보기로 넘겨도 놓은 자리에 머문다
+  {
+    const center = (st, g) => { const L = st.V.commentLayout, m = st.V.topics.find((t) => t.cluster === g).indices; return m.reduce((s, i) => s + L.x[i + 1], 0) / m.length; };
+    const g = p.state().V.topics[0].cluster;
+    const L = p.state().V.commentLayout;
+    L.moveGroup(g, 900, 0); L.endGroupDrag();
+    const put = center(p.state(), g);
+    assert.deepEqual(JSON.parse(JSON.stringify(p.snapshot())).pos.held.map(([k]) => k), [g], "크게 보기로 넘기는 상태에도 들어 있다");
+    await p.pushUi();
+    p = await openPanel("off-b1");
+    await p.attached;
+    for (let k = 0; k < 150; k++) p.state().V.commentLayout.tick();
+    assert.ok(Math.abs(center(p.state(), g) - put) < 1, `옮긴 주제의 자리: ${put} → ${center(p.state(), g)}`);
+  }
+
   // c) 계산 도중 닫힘: 앞 창이 기다리는 동안 새 창이 열리면 진행 중인 작업을 이어받아 끝난 결과를 그린다
   delay = 30;
   const first = byId("btn-all").onclick(); // 이 창은 곧 '닫힌다'(더는 보지 않음)
