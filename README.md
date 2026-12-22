@@ -101,7 +101,8 @@ YouTube 영상의 댓글을 **기기 안에서** 분석해, 비슷한 이야기�
 git clone https://github.com/Spruce-tone/web_visualizer
 cd web_visualizer
 npm install --ignore-scripts && npm run vendor   # Transformers.js를 vendor/로 복사 (MV3는 원격 코드 금지)
-npm test          # 계산 로직 + 객관성 기준 + 패널·팝업·offscreen 흐름
+npm test          # 계산 로직 + 객관성 기준 + 패널·팝업·offscreen 흐름 + 원격 코드 검사
+npm run check:store -- <zip>   # 스토어에 올릴 zip에 원격 코드가 없는지 검사 (zip을 안 적으면 지금 폴더)
 npm run evaluate  # fixtures/ 검증 세트로 치우침 점검
 ```
 이 폴더를 바로 "압축해제된 확장 프로그램"으로 로드해 개발할 수 있습니다.
@@ -117,7 +118,7 @@ lib/pipeline.js          분석 계산 한곳 (worker-core.js, analysis-worker.j
 lib/offscreen-core.js    offscreen 처리 / job-store.js 탭별 결과 / wire.js 메시지 변환
 lib/signals.js 등        신호, 작성자, 패턴, 주제, 지도
 sidepanel/               화면 (옆 패널·팝업·'크게 보기' 겸용)
-tests/                   run.mjs(계산·객관성·서비스 워커), panel-smoke.mjs(화면 흐름)
+tests/                   run.mjs(계산·객관성·서비스 워커), panel-smoke.mjs(화면 흐름), store-package.mjs(원격 코드 검사)
 docs/                    객관성 기준, 신호, 검증, 개인정보처리방침, 스토어 제출 자료(docs/store/)
 ```
 

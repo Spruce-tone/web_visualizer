@@ -101,7 +101,8 @@ YouTube 動画のコメントを**お使いの端末の中で**分析し、似�
 git clone https://github.com/Spruce-tone/web_visualizer
 cd web_visualizer
 npm install --ignore-scripts && npm run vendor   # Transformers.js を vendor/ にコピー（MV3 はリモートコード禁止）
-npm test          # 計算ロジック、客観性の基準、パネル・ポップアップ・offscreen の流れ
+npm test          # 計算ロジック、客観性の基準、パネル・ポップアップ・offscreen の流れ、リモートコードの検査
+npm run check:store -- <zip>   # ストアに出す zip にリモートコードがないか検査（zip を省くとこのフォルダ）
 npm run evaluate  # fixtures/ の検証セットで偏りを確認
 ```
 このフォルダをそのまま「パッケージ化されていない拡張機能」として読み込んで開発できます。

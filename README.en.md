@@ -101,7 +101,8 @@ To update: download the zip again, overwrite the same folder, then press ↻ on 
 git clone https://github.com/Spruce-tone/web_visualizer
 cd web_visualizer
 npm install --ignore-scripts && npm run vendor   # copy Transformers.js into vendor/ (MV3 forbids remote code)
-npm test          # computation, objectivity rules, panel/popup/offscreen flows
+npm test          # computation, objectivity rules, panel/popup/offscreen flows, remote-code check
+npm run check:store -- <zip>   # check a store zip for remote code (without a zip: this folder)
 npm run evaluate  # bias check on the fixtures/ validation set
 ```
 Load this folder as an unpacked extension to develop.
