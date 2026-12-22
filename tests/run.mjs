@@ -54,9 +54,9 @@ const { clusterSignals } = await import("../lib/signals.js");
 const { adaptiveThreshold } = await import("../lib/vec.js");
 
 const texts = [
-  "이 영상 진짜 최고네요! 구독 박고 갑니다",
-  "이 영상 진짜 최고네요 구독 박고 가요",
-  "이영상 진짜 최고네요 구독 박고 갑니다!!",
+  "이 영상 원본은 다른 채널에 있어요! 구독 박고 갑니다",
+  "이 영상 원본은 다른 채널에 있어요 구독 박고 가요",
+  "이영상 원본은 다른 채널에 있어요 구독 박고 갑니다!!",
   "오늘 날씨가 너무 덥다",
   "정부 정책은 다시 검토해야 한다고 생각합니다",
   "ㅋㅋㅋㅋ",
@@ -282,15 +282,47 @@ assert.ok(JSON.stringify(DEFAULT_WEIGHTS).match(/tone|어조|condemn|praise/i) =
     ["이 영상 최고예요 멋있어요 응원합니다", "이 영상 최악이에요 한심해요 실망입니다"],
     ["영상 너무 좋아요 예뻐요 귀여워요 짱", "영상 너무 싫어요 별로예요 지루해요 노잼"],
     ["great video love this awesome", "terrible video hate this awful"],
-    ["wow good video so cool amazing", "ugh bad video so lame horrible"],
+    ["wow good video so cool amazing", "ugh bad video so dull horrible"],
     ["nice nice video thank you", "boring boring video thank you"],
+    // 구어·맞춤법 변형·활용형·부정 (6bf6c38 검토의 표)
+    ...[["꿀잼", "노잼"], ["꿀잼이에요", "노잼이에요"], ["최고에요", "최악이에요"], ["짱이에요", "별로예요"], ["흥미로워요", "지루해요"], ["신나요", "지루해요"],
+      ["예뻐요", "별로에요"], ["응원합니다", "실망했습니다"], ["재밌어요", "재미 없어요"], ["좋아요", "안 좋아요"], ["좋아요", "좋지 않아요"], ["재미가 있어요", "재미가 없어요"],
+      ["최고네요", "최악이네요"], ["최고다", "최악이다"], ["좋다", "싫다"], ["재밌네요", "재미없네요"], ["너무 최고예요", "너무 최악이에요"], ["대단해요", "한심해요"],
+      ["fun", "boring"], ["interesting", "boring"], ["best", "worst"], ["good", "not good"], ["very good", "very bad"], ["is so good", "isn't good"],
+    ].map(([a, b]) => [`영상 ${a} ${a}`, `영상 ${b} ${b}`]),
+    ["이 영상 진짜 최고네요 구독 박고 갑니다", "이 영상 진짜 최악이네요 구독 박고 갑니다"],
+    ["this is a good video", "this is not a good video"], ["i love this video", "i don't like this video"],
   ]) same(praise, blame, "natural");
+  // 정도·부정 낱말은 평가 낱말 앞에서만 뺀다: 짧아도 구체적인 말이 섞인 글은 그대로 점수를 받는다
+  same("배경 음악 소리 정말 최고예요", "배경 음악 소리 정말 최악이에요", "scored");
   // 길고 구체적인 같은 글을 여럿이 쓰면 칭찬이든 비난이든 점수를 받는다
   for (const [praise, blame] of [
     ["이번 회차에서 출연자가 설명한 요리 순서는 정말 최고예요 모두 이 내용을 주변에 널리 알려 주세요", "이번 회차에서 출연자가 설명한 요리 순서는 정말 최악이에요 모두 이 내용을 주변에 널리 알려 주세요"],
     ["제작진이 어제 공개한 공지문을 읽어 보니 너무 멋져요 다음 주 방송 전에 꼭 다시 확인해 보세요", "제작진이 어제 공개한 공지문을 읽어 보니 너무 역겨워요 다음 주 방송 전에 꼭 다시 확인해 보세요"],
     ["the schedule they announced yesterday is awesome and everyone should share this with their friends before friday", "the schedule they announced yesterday is awful and everyone should share this with their friends before friday"],
   ]) same(praise, blame, "scored");
+}
+
+// 평가 낱말 목록은 짝으로만: 한쪽만 더하거나 활용 꼴 수가 다르면 여기서 실패한다
+{
+  const { VERDICT_PAIRS, GREETING, expandVerdicts, isCommonReaction } = await import("../lib/signals.js");
+  const check = (pairs) => {
+    for (const [kind, list] of Object.entries(pairs)) for (const p of list.split(/\s+/).filter(Boolean)) {
+      const sides = p.split("/");
+      assert.ok(sides.length === 2 && sides.every(Boolean), `짝이 없음: ${p}`);
+      for (const s of sides) assert.ok(s.split(",").length === (kind === "adj" ? 4 : 1) && s.split(",").every(Boolean), `꼴이 모자람: ${p}`);
+    }
+    const all = expandVerdicts(pairs), praise = new Set(all.flatMap((x) => x[0])), blame = new Set(all.flatMap((x) => x[1]));
+    for (const w of praise) assert.ok(!blame.has(w), `칭찬과 비난 양쪽에 있음: ${w}`);
+    for (const w of GREETING) assert.ok(!praise.has(w) && !blame.has(w), `인사 목록에도 있음: ${w}`);
+    return all;
+  };
+  for (const [a, b] of check(VERDICT_PAIRS)) {
+    assert.equal(a.length, b.length);
+    a.forEach((w, k) => { for (const t of [(x) => `${x} ${x}`, (x) => `영상 정말 ${x}`, (x) => `this is not ${x}`, (x) => `출연자 요리 ${x}`]) assert.equal(isCommonReaction([{ text: t(w) }]), isCommonReaction([{ text: t(b[k]) }]), `${t(w)} ↔ ${t(b[k])}`); });
+    assert.ok([...a, ...b].every((w) => isCommonReaction([{ text: w }])));
+  }
+  for (const bad of [{ noun: "최고/최악 꿀잼" }, { noun: "꿀잼/" }, { en: "good/bad fun" }, { adj: "좋아,좋,좋습,좋았/싫어,싫,싫습" }, { noun: "최고/최악 최악/최고" }, { noun: "감사/실망" }]) assert.throws(() => check(bad), { name: "AssertionError" }, JSON.stringify(bad));
 }
 
 // [기준 5] 자연스러운 반복은 점수를 내지 않는다
