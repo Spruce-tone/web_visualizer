@@ -220,9 +220,9 @@ WV.sampleRandom = async function ({ start, page, max, seed, includeReplies = tru
   }
   const pool = { size: cand.length, limit, complete: scanOk && !queue.length && !isCancelled() };
 
-  // 후보를 훑다 막혔으면(limited) 더 요청하지 않고 모은 후보 안에서 원댓글만 담는다(답글 없이). 답글을 받다 막히면 그 자리에서 멈춘다.
-  const scanLimited = limited;
-  const withReplies = includeReplies && !scanLimited;
+  // 후보를 훑다 막혔거나(limited) 중지했으면 더 요청하지 않고 모은 후보 안에서 원댓글만 담는다(답글 없이). 답글을 받다 막히거나 중지하면 그 자리에서 멈춘다.
+  const scanCut = limited || isCancelled();
+  const withReplies = includeReplies && !scanCut;
   const order = WV.seededShuffle(cand, seed);
   const comments = [], seen = new Set();
   let repliesOk = true, filled = false;
@@ -255,7 +255,7 @@ WV.sampleRandom = async function ({ start, page, max, seed, includeReplies = tru
       ahead++;
     }
   };
-  for (let k = 0; k < order.length && comments.length < max && !(limited && !scanLimited) && !isCancelled(); k++) {
+  for (let k = 0; k < order.length && comments.length < max && (scanCut || !(limited || isCancelled())); k++) {
     launch(k);
     const top = order[k];
     if (!seen.has(top.id)) { seen.add(top.id); comments.push(top); }
@@ -271,8 +271,8 @@ WV.sampleRandom = async function ({ start, page, max, seed, includeReplies = tru
   filled = true; // 다 담았으면 미리 받던 답글은 지금 요청까지만
   for (const job of jobs.values()) job.reach(0); // 차례를 기다리던 사슬도 끝낸다
   // 답글을 받다 limited가 되면 막힌 스레드(받은 답글까지)에서 멈추고 그 뒤 원댓글은 담지 않는다 — 답글 없는 원댓글만 이어 붙여 답글 비율이 틀어지지 않게
-  // noReplies: 답글을 원했지만 후보 단계에서 막혀 답글을 하나도 받지 않았다 (패널이 그렇다고 알려 준다)
-  return { comments, total, pool, limited, noReplies: includeReplies && scanLimited, complete: pool.complete && repliesOk && !limited && !isCancelled() };
+  // noReplies: 답글을 원했지만 후보 단계에서 막히거나 중지해 답글을 하나도 받지 않았다 (패널이 그렇다고 알려 준다)
+  return { comments, total, pool, limited, noReplies: includeReplies && scanCut, complete: pool.complete && repliesOk && !limited && !isCancelled() };
 };
 
 /** YouTube가 '하이라이트 댓글'로 이동할 때 쓰는 params: protobuf { 15: 댓글 id, 36: { 24: 0 } } 를 base64 → URL 인코딩 (실제 페이지 값과 일치 확인) */

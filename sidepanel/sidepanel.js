@@ -299,7 +299,7 @@ async function analyzeHere(tab, res, useSemantic, mode) {
 async function showAnalysis(tab, { doc, comments, A, fallback }, { job = null, reopened = false, ui = null } = {}) {
   const notes = [];
   if (fallback) notes.push(`전체 수집이 안 돼서 화면에 보이는 댓글만 분석했어요 (${fallback})`);
-  if (doc.meta.collection?.cancelled) notes.push("중지해서 모은 만큼만 분석했어요");
+  if (doc.meta.collection?.cancelled) notes.push(`중지해서 모은 만큼만 분석했어요${doc.meta.collection.noReplies ? ". 답글은 받지 못했어요" : ""}`);
   if (doc.meta.collection?.limited) notes.push(`YouTube가 요청을 계속 받지 않아서(요청 제한이나 서버 오류) 중간에 멈추고, 모은 만큼만 분석했어요.${doc.meta.collection.noReplies ? " 답글은 받지 못했어요." : ""} 잠시 뒤 다시 모으면 더 받을 수 있어요`);
   notes.push(...A.notes);
   const n = comments.length;
@@ -623,6 +623,8 @@ function renderSummary() {
     $("coverage").textContent = col.sort === "random" && col.pool
       ? (col.pool.complete
         ? `원댓글 ${num(col.pool.size)}개 전체에서 무작위로 고르게 뽑았어요. 비율은 표본 기준입니다.`
+        : col.pool.size < col.pool.limit // 후보를 다 확인하기 전에 멈춤(중지·요청 제한)
+        ? `중간에 멈춰서, 그때까지 확인한 최근 원댓글 ${num(col.pool.size)}개 안에서만 모았어요. 그보다 오래된 댓글은 들어 있지 않아 전체를 고르게 뽑은 표본이 아닙니다.`
         : `댓글이 아주 많아서, 가장 최근 원댓글 ${num(col.pool.size)}개 안에서 무작위로 고르게 뽑았어요. 그보다 오래된 댓글은 들어 있지 않습니다.`)
       : `전체의 약 ${Math.max(1, Math.round(cov * 100))}%만 모았어요 (${how}). 비율과 순위는 모은 범위 안에서만 맞습니다.`;
   }

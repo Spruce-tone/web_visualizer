@@ -718,6 +718,16 @@ assert.equal(JSON.stringify(pr2.threads.map((x) => [x.id, x.endpoints.length])),
     let stopRun = false;
     const rc = await run({ isCancelled: () => stopRun, onProgress: (n, t, ph) => { if (ph === "답글 받는 중" && n > 100) stopRun = true; } });
     assert.equal(rc.limited, false); assert.equal(rc.complete, false);
+    // 후보를 확인하다 중지: 그때까지 확인한 후보로 끝낸다(다른 순서의 중지와 같이). 더 요청하지 않고, 답글을 받지 않았다고 알린다
+    for (const [max, n] of [[300, 300], [1000, 400]]) {
+      let stopScan = false; const ys = fakeYT();
+      const rs = await run({ max, isCancelled: () => stopScan, onProgress: (c, t, ph) => { if (ph === "후보 확인" && c >= 400) stopScan = true; } }, ys);
+      assert.equal(rs.comments.length, n, "확인한 후보를 버리지 않는다"); assert.equal(new Set(rs.comments.map((c) => c.id)).size, n);
+      assert.equal(ys.st.calls, 20, "중지 뒤에는 요청하지 않는다");
+      assert.deepEqual([rs.limited, rs.complete, rs.noReplies, rs.pool.size, rs.pool.complete], [false, false, true, 400, false]);
+    }
+    const r0 = await run({ isCancelled: () => true });
+    assert.equal(r0.comments.length, 0, "하나도 확인하지 못했으면 빈 결과");
     // 403 같은 실패는 그 스레드만 빼고 계속 (limited 아님) — 위 rf 경우
     assert.equal(rf.limited, false);
     // 중지되면 물러나 쉬던 요청도 깨어나서 다시 보내지 않는다
@@ -1667,6 +1677,12 @@ function loadYouTube({ fetch, threads = [], sendMessage = async () => {}, connec
   // 물러나 쉬는 동안 중지: 모은 것을 남기고, '요청 제한'이 아니라 '중지'로 알린다
   r = await collect("top", { fail: from("top", 2), onCall: (t, yt) => { if (t === "top:2") yt.ask({ type: "WV_CANCEL" }); } });
   assert.equal(r.n, 40); assert.equal(r.col.cancelled, true); assert.equal(r.col.limited, false);
+  // 모으다 중지: 네 순서 모두 그때까지 받은 댓글을 남기고 '중지'로 알린다. 화면 댓글로 대체하지 않는다
+  for (const [sort, at] of [["random", "new:3"], ["mix", "top:3"], ["top", "top:3"], ["new", "new:3"]]) {
+    r = await collect(sort, { onCall: (t, yt) => { if (t === at) yt.ask({ type: "WV_CANCEL" }); } });
+    assert.equal(r.n, 80, `${sort}: 중지할 때까지 모은 댓글`); assert.equal(r.fallback, undefined);
+    assert.deepEqual([r.col.cancelled, r.col.limited, r.col.complete], [true, false, false], sort);
+  }
   // 첫 요청: 잠깐 막히면 다시 해서 이어 간다. 끝내 막히고 모은 것이 없으면 지금처럼 화면 댓글로 대체
   r = await collect("top", { fail: (t, n) => (t === "first" && n < 3 ? 429 : 0) });
   assert.equal(r.fallback, undefined); assert.equal(r.n, 200);

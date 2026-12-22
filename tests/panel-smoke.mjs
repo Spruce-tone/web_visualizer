@@ -371,6 +371,20 @@ assert.equal(byId("video-changed").hidden, true, "새 영상을 분석하면 안
   assert.ok(st.includes("분석 완료") && st.includes("요청을 계속 받지 않아서"), `limited 안내: ${st}`);
   assert.ok(!st.includes("댓글이 꺼진"), "댓글이 꺼졌다는 안내는 없음");
   assert.ok(!st.includes("답글은 받지 못했어요"), "답글을 받다 막힌 경우엔 그 말이 없다");
+  const early = () => String(byId("coverage").textContent);
+  const total0 = fixture.doc.meta.totalComments; fixture.doc.meta.totalComments = 100000;
+  await byId("btn-all").onclick();
+  assert.ok(early().includes("중간에 멈춰서") && !early().includes("댓글이 아주 많아서"), `일찍 멈춘 표본 설명: ${early()}`);
+  fixture.doc.meta.collection = { sort: "random", cancelled: true, limited: false, complete: false, noReplies: true, pool: { size: 200, limit: 900, complete: false } };
+  await byId("btn-all").onclick();
+  const cut = String(byId("status").textContent);
+  assert.ok(cut.includes("중지해서 모은 만큼만 분석했어요. 답글은 받지 못했어요") && !cut.includes("요청을 계속 받지 않아서"), `중지 안내: ${cut}`);
+  assert.ok(early().includes("중간에 멈춰서"), early());
+  fixture.doc.meta.collection = { sort: "random", limited: false, complete: true, pool: { size: 900, limit: 900, complete: false } };
+  await byId("btn-all").onclick();
+  assert.ok(early().includes("댓글이 아주 많아서"), "후보를 다 채운 표본은 그대로");
+  fixture.doc.meta.totalComments = total0;
+  fixture.doc.meta.collection = { sort: "random", limited: true, complete: false, pool: { size: 200, limit: 900, complete: false } };
   fixture.doc.meta.collection.noReplies = true; // 후보 단계에서 막힘 → 답글 0개
   await byId("btn-all").onclick();
   assert.ok(String(byId("status").textContent).includes("답글은 받지 못했어요"), "후보 단계에서 막히면 답글을 못 받았다고 알린다");
