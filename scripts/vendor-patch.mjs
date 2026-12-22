@@ -5,7 +5,10 @@
 //     쓰지 않는 코드도 지우는 것이다. https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code
 // 원본: @huggingface/transformers 3.8.1 (dist/transformers.min.js, onnxruntime-web 1.22.0-dev.20250409-89f8206ba4 포함)
 //
-// 원본 해시가 다르거나 고칠 자리가 정확히 한 번 나오지 않으면 멈춘다. 라이브러리를 올릴 때는 새 파일을 다시 살펴보고
+// 고치지 않는 ONNX Runtime 파일도 원본 해시를 고정한다. 기준 해시는 package-lock.json의 sha512(integrity)와 같은 npm tgz를
+//     풀어 얻었다(2026-12-22). 저장소에는 package-lock.json이 없으므로, 설치된 파일이 그 원본인지 확인하는 곳은 여기뿐이다.
+//
+// 목록에 없는 파일이거나, 원본 해시가 다르거나, 고칠 자리가 정확히 한 번 나오지 않으면 멈춘다. 라이브러리를 올릴 때는 새 파일을 다시 살펴보고
 // 해시와 아래 목록을 함께 고친다. 결과는 tests/store-package.mjs가 다시 검사한다.
 import { createHash } from "node:crypto";
 
@@ -17,7 +20,7 @@ const GLOBAL_THIS = {
 
 export const PATCHES = {
   "transformers.min.js": {
-    sha256: "aa5002b70e789798",
+    sha256: "aa5002b70e789798da263f5f99c62bd3e8fcd0c119258a493c40c180648365fa",
     edits: [
       {
         why: "WASM 폴더의 기본값이 CDN 주소 → 이 파일이 있는 패키지 안 폴더",
@@ -42,15 +45,20 @@ export const PATCHES = {
       GLOBAL_THIS,
     ],
   },
-  "ort-wasm-simd-threaded.jsep.mjs": { sha256: "08fb86ec433c78bf", edits: [GLOBAL_THIS] },
+  "ort-wasm-simd-threaded.jsep.mjs": { sha256: "08fb86ec433c78bfb032c5d84a68b8e8e5a8d81268fa39e24314179a5767a5b9", edits: [GLOBAL_THIS] },
+  // 고치지 않고 그대로 넣는 파일
+  "ort-wasm-simd-threaded.jsep.wasm": { sha256: "c46655e8a94afc45338d4cb2b840475f88e5012d524509916e505079c00bfa39", edits: [] },
+  "ort-wasm-simd-threaded.mjs": { sha256: "43c25054b6b9ac000f786c65545ff83a45f871e0e310e8c2f4d48a363bb66db4", edits: [] },
+  "ort-wasm-simd-threaded.wasm": { sha256: "f061472c6e77d6d50d079aacdc0ff9b63fee287ddd2cbf46cf62438d3891de2b", edits: [] },
 };
 
-/** 원본 내용을 받아 고친 내용을 돌려준다. 목록에 없는 파일은 그대로 둔다. */
+/** 원본 내용을 받아 고친 내용을 돌려준다. 목록에 없는 파일은 넣지 않는다. */
 export function patchVendorFile(name, buf) {
   const p = PATCHES[name];
-  if (!p) return buf;
+  if (!p) throw new Error(`${name}: 모르는 파일이에요. 살펴본 뒤 scripts/vendor-patch.mjs에 원본 해시를 넣으세요.`);
   const got = createHash("sha256").update(buf).digest("hex");
-  if (!got.startsWith(p.sha256)) throw new Error(`${name}: 원본이 바뀌었어요 (sha256 ${got.slice(0, 16)}, 기대 ${p.sha256}). 새 판을 살펴보고 scripts/vendor-patch.mjs를 고치세요.`);
+  if (got !== p.sha256) throw new Error(`${name}: 원본이 바뀌었어요 (sha256 ${got}, 기대 ${p.sha256}). 새 판을 살펴보고 scripts/vendor-patch.mjs를 고치세요.`);
+  if (!p.edits.length) return buf;
   let s = buf.toString("utf8");
   for (const e of p.edits) {
     const n = s.split(e.find).length - 1;

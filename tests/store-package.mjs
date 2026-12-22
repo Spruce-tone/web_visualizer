@@ -2,10 +2,12 @@
 //   node tests/store-package.mjs                → 검사 규칙 시험 + 지금 폴더의 파일
 //   node tests/store-package.mjs <zip> [<zip>…] → zip 내용 검사. 하나라도 걸리면 종료 코드 1
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkFiles, readTree, readZip } from "../scripts/lib/package-check.mjs";
-import { patchVendorFile } from "../scripts/vendor-patch.mjs";
+import { PATCHES, patchVendorFile } from "../scripts/vendor-patch.mjs";
 
 const zips = process.argv.slice(2);
 if (zips.length) {
@@ -51,7 +53,39 @@ for (const [file, text] of [
   ["vendor/THIRD_PARTY.md", "https://github.com/microsoft/onnxruntime"],
 ]) assert.deepEqual(check(file, text), [], `통과해야 하는데 걸림: ${file}`);
 assert.ok(checkFiles(new Map()).length > 0, "빈 패키지는 실패");
-assert.throws(() => patchVendorFile("transformers.min.js", Buffer.from("새 판")), /원본이 바뀌었어요/);
+
+// 원본 해시 고정: 목록의 다섯 파일 모두 내용이 다르면 멈추고, 모르는 파일도 멈춘다
+assert.equal(Object.keys(PATCHES).length, 5);
+for (const name of Object.keys(PATCHES)) {
+  assert.match(PATCHES[name].sha256, /^[0-9a-f]{64}$/);
+  assert.throws(() => patchVendorFile(name, Buffer.from("새 판")), /원본이 바뀌었어요/, name);
+}
+assert.throws(() => patchVendorFile("ort-wasm-new.wasm", Buffer.from("x")), /모르는 파일/);
+
+// vendor 단계 전체: 가짜 node_modules에서 돌리면 종료 코드 1로 멈추고 vendor/를 만들지 않는다. dist/는 커밋하지 않는 폴더
+{
+  const dist = fileURLToPath(new URL("../dist/", import.meta.url));
+  fs.mkdirSync(dist, { recursive: true });
+  const cwd = fs.mkdtempSync(path.join(dist, "vendor-test-"));
+  try {
+    const put = (rel, text) => { const p = path.join(cwd, "node_modules", rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
+    const run = () => spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/vendor.mjs", import.meta.url))], { cwd, encoding: "utf8" });
+    const stops = (re) => {
+      const r = run();
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, re);
+      assert.ok(!fs.existsSync(path.join(cwd, "vendor")), "멈출 때는 vendor/를 만들지 않는다");
+    };
+    put("@huggingface/transformers/dist/transformers.min.js", "x");
+    const ort = Object.keys(PATCHES).filter((n) => n.startsWith("ort-"));
+    for (const n of ort.slice(1)) put(`onnxruntime-web/dist/${n}`, "다른 내용");
+    stops(/vendor 중단: ort-wasm-simd-threaded\.jsep\.mjs: 설치된 패키지에 없어요/);
+    put(`onnxruntime-web/dist/${ort[0]}`, "다른 내용");
+    stops(/vendor 중단: ort-wasm[\w.-]+: 원본이 바뀌었어요/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+}
 
 // 지금 폴더 (CI는 vendor/ 를 만들기 전에도 시험을 돌린다 → 그때는 우리 코드만, vendor는 zip 검사에서 본다)
 const root = fileURLToPath(new URL("..", import.meta.url));

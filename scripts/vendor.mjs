@@ -4,29 +4,34 @@
 // 사용: npm install && npm run vendor
 import fs from "node:fs";
 import path from "node:path";
-import { patchVendorFile } from "./vendor-patch.mjs";
-
-const out = "vendor/transformers";
-fs.mkdirSync(out, { recursive: true });
-const copy = (from, name) => fs.writeFileSync(path.join(out, name), patchVendorFile(name, fs.readFileSync(from)));
+import { PATCHES, patchVendorFile } from "./vendor-patch.mjs";
 
 const tf = "node_modules/@huggingface/transformers/dist/transformers.min.js";
 if (!fs.existsSync(tf)) {
   console.error(`없음: ${tf}  → 먼저 npm install --ignore-scripts 를 실행하세요.`);
   process.exit(1);
 }
-copy(tf, "transformers.min.js");
-
 const ortDir = ["node_modules/onnxruntime-web/dist", "node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist"]
   .find((d) => fs.existsSync(d));
 if (!ortDir) {
   console.error("onnxruntime-web/dist 를 찾지 못했습니다.");
   process.exit(1);
 }
-let n = 0;
-for (const f of fs.readdirSync(ortDir)) {
-  if (/^ort-wasm.*\.(wasm|mjs)$/.test(f)) { copy(path.join(ortDir, f), f); n++; }
+// 원본 해시를 모두 확인한 뒤에 쓴다. 하나라도 다르거나 빠졌거나 모르는 파일이면 vendor/를 건드리지 않고 멈춘다
+const from = new Map(fs.readdirSync(ortDir).filter((f) => /^ort-wasm.*\.(wasm|mjs)$/.test(f)).map((f) => [f, path.join(ortDir, f)]));
+from.set("transformers.min.js", tf);
+const ready = new Map();
+try {
+  for (const name of Object.keys(PATCHES)) if (!from.has(name)) throw new Error(`${name}: 설치된 패키지에 없어요 (${ortDir})`);
+  for (const [name, p] of from) ready.set(name, patchVendorFile(name, fs.readFileSync(p)));
+} catch (e) {
+  console.error(`vendor 중단: ${e.message}`);
+  process.exit(1);
 }
+const out = "vendor/transformers";
+fs.mkdirSync(out, { recursive: true });
+for (const [name, buf] of ready) fs.writeFileSync(path.join(out, name), buf);
+const n = ready.size - 1;
 // 글꼴: Pretendard (SIL OFL 1.1) — 가변 woff2 한 파일 + 라이선스 문서
 function find(dir, name) {
   if (!fs.existsSync(dir)) return null;
