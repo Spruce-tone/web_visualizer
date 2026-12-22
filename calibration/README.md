@@ -3,12 +3,16 @@
 패널의 **점수 기준 → 공개 데이터 보정** 은 이 폴더에 `weights.json` 이 있을 때만 고를 수 있습니다. 없으면 기본 규칙만 씁니다.
 
 ## 만드는 법
-1. KAIST·MPI-SP 연구팀의 공개 데이터(https://doi.org/10.5281/zenodo.20257085)를 내려받습니다. 용량이 큽니다.
-2. 데이터의 열 이름을 확인하고 실행합니다.
+1. KAIST·MPI-SP 연구팀의 공개 데이터(https://doi.org/10.5281/zenodo.20257085)를 내려받습니다. `data.zip` 하나가 21.2GB입니다.
+2. **먼저 변환합니다.** zip 안에는 parquet 파일 하나가 있고, 스크립트는 `.jsonl`과 `.csv`만 읽습니다. 변환 스크립트는 아직 없습니다.
+   - 본문이 `full_text`(이름·지역·기사 제목·본문을 묶은 칸)에 들어 있으므로 댓글 본문만 떼어 냅니다.
+   - 좋아요 열이 없습니다. 그러면 좋아요가 모두 0으로 읽혀 '좋아요 감점' 가중치는 맞출 수 없습니다.
+   - 확인한 내용: [docs/validation.md 6절](../docs/validation.md)
+3. 변환한 파일의 열 이름을 확인하고 실행합니다.
    ```bash
    npm run calibrate -- --data <파일.jsonl 또는 .csv> --user <작성자 열> --text <본문 열> --likes <좋아요 열> --label <의심 여부 열> --limit 2000000
    ```
-3. `calibration/weights.json`(가중치)과 `calibration/report.json`(AUC, 정밀도, 오탐률)이 만들어집니다. 커밋하면 릴리스 zip에 포함됩니다.
+4. `calibration/weights.json`(가중치)과 `calibration/report.json`(AUC, 정밀도, 오탐률)이 만들어집니다. 커밋하면 릴리스 zip에 포함됩니다.
 
 ## 범위와 한계
 - 보정하는 것은 **작성자 점수**의 가중치 4개(자기 복제, 다른 사람과 같은 문장, 다작, 좋아요 감점)뿐입니다. 어조·주장·대상은 어느 프로필에도 없습니다.
